@@ -1,5 +1,4 @@
 #include <SDL3/SDL.h>
-#include <stdbool.h>
 
 int main(void) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
