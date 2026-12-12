@@ -21,7 +21,11 @@
         in
         {
           default = pkgs.mkShell {
-            packages = [ pkgs.pre-commit ];
+            packages = [
+              pkgs.pre-commit
+              pkgs.pkg-config
+              pkgs.sdl3
+            ];
           };
         }
       );
