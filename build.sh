@@ -3,8 +3,9 @@
 set -eu
 
 # Compile Definitions
-cc_cflags="-std=c++17 -Wall -Wextra -Wpedantic -Werror"
-cc_cflags_debug="-g -Og ${cc_cflags}"
+cc_cflags="-std=c++17 -Wall -Wextra -Wpedantic -Werror -Wfloat-conversion -Wsign-conversion"
+cc_cflags_debug="-g -O0 ${cc_cflags}"
+cc_cflags_release="-O2 ${cc_cflags}"
 cc_link="$(pkg-config --cflags --libs sdl3)"
 
 # Create build directory

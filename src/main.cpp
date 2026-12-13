@@ -1,14 +1,166 @@
 #include <SDL3/SDL.h>
 
+#include <cmath>
+#include <cstdint>
+#include <limits>
+#include <vector>
+
+//! Structs
+
+//! A point or vector in the scene
+struct Vec3 {
+  float x;
+  float y;
+  float z;
+
+  Vec3& operator-=(const Vec3& rhs) {
+    this->x -= rhs.x;
+    this->y -= rhs.y;
+    this->z -= rhs.z;
+    return *this;
+  }
+
+  Vec3 operator-(const Vec3& rhs) const {
+    Vec3 temp = *this;
+    temp -= rhs;
+    return temp;
+  }
+};
+
+//! A 24 bit color
+struct Color {
+  uint8_t r;
+  uint8_t g;
+  uint8_t b;
+  // Alpha (unused right now)
+  uint8_t a;
+};
+
+//! The canvas
+struct Canvas {
+  //! Width of the canvas
+  uint32_t width;
+  //! Height of the canvas
+  uint32_t height;
+  std::vector<Color> pixels;
+
+  void init(uint32_t width, uint32_t height) {
+    this->width = width;
+    this->height = height;
+    this->pixels = std::vector<Color>(width * height, {0, 0, 0, 255});
+  }
+
+  //! Puts a color in a specific pixel
+  //! X and Y are assumed to be in canvas coordinates
+  //! and will be converted to screen coordinates
+  void put_pixel(int32_t x, int32_t y, const Color& color) {
+    int32_t canvas_width = static_cast<int32_t>(this->width);
+    int32_t canvas_height = static_cast<int32_t>(this->height);
+    int32_t screen_x = canvas_width / 2 + x;
+    // subtract 1 below since the y axis is flipped
+    int32_t screen_y = canvas_height / 2 - y - 1;
+
+    // Check if the pixel is off screen, and if so don't do anything
+    if (screen_x < 0 || screen_x >= canvas_width || screen_y < 0 ||
+        screen_y >= canvas_height) {
+      return;
+    }
+
+    this->pixels[static_cast<uint32_t>(screen_y) * this->width +
+                 static_cast<uint32_t>(screen_x)] = color;
+  }
+};
+
+//! A sphere in the scene
+struct Sphere {
+  float radius;
+  Vec3 center;
+  Color color;
+};
+
+//! The scene
+struct Scene {
+  //! Position of the camera in the scene
+  Vec3 camera_origin;
+  //! Width of the viewport
+  float viewport_width;
+  //! Height of the viewport
+  float viewport_height;
+  //! Distance between camera_origin and viewport
+  float viewport_distance;
+  //! Spheres in the scene
+  std::vector<Sphere> spheres;
+};
+
+//! Result of quadratic equation
+struct QuadraticResult {
+  float t1;
+  float t2;
+};
+
+//! Function Definitions
+void paint_canvas(Scene* scene, Canvas* canvas);
+
+Vec3 canvas_to_viewport(float x, float y, Scene* scene, Canvas* canvas);
+
+Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
+                Scene* scene);
+
+QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
+                                     Sphere* sphere);
+
+float dot(const Vec3& a, const Vec3& b) {
+  return a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+//! Constants
+
+//! Screen dimensions in pixels
+//! The screen is assumed to be the entire window
+constexpr int SCREEN_WIDTH = 600;
+constexpr int SCREEN_HEIGHT = 600;
+constexpr Color BACKGROUND_COLOR = {255, 255, 255, 255};
+
 int main(void) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     SDL_Log("SDL_Init failed: %s", SDL_GetError());
     return 1;
   }
 
-  SDL_Window* window = SDL_CreateWindow("Graphics from Scratch", 800, 600, 0);
+  SDL_Window* window =
+      SDL_CreateWindow("Graphics from Scratch", SCREEN_WIDTH, SCREEN_HEIGHT, 0);
   if (!window) {
     SDL_Log("SDL_CreateWindow failed: %s", SDL_GetError());
+    SDL_Quit();
+    return 1;
+  }
+
+  // Initialize structs for rendering
+  Scene scene = {};
+  scene.camera_origin = {0, 0, 0};
+  scene.viewport_width = 1;
+  scene.viewport_height = 1;
+  scene.viewport_distance = 1;
+
+  scene.spheres.push_back({1, {0, -1, 3}, {255, 0, 0, 255}});
+  scene.spheres.push_back({1, {2, 0, 4}, {0, 0, 255, 255}});
+  scene.spheres.push_back({1, {-2, 0, 4}, {0, 255, 0, 255}});
+
+  Canvas canvas = {};
+  canvas.init(SCREEN_WIDTH, SCREEN_HEIGHT);
+  SDL_Surface* canvas_surface = SDL_CreateSurfaceFrom(
+      SCREEN_WIDTH, SCREEN_HEIGHT, SDL_PIXELFORMAT_ABGR8888,
+      canvas.pixels.data(), static_cast<int32_t>(canvas.width * sizeof(Color)));
+  if (!canvas_surface) {
+    SDL_Log("SDL_CreateSurfaceFrom failed: %s", SDL_GetError());
+    SDL_Quit();
+    return 1;
+  }
+
+  // Fetch the window surface outside the loop since it cannot be re-sized
+  SDL_Surface* window_surface = SDL_GetWindowSurface(window);
+  if (!window_surface) {
+    SDL_Log("SDL_GetWindowSurface failed: %s", SDL_GetError());
     SDL_Quit();
     return 1;
   }
@@ -22,9 +174,93 @@ int main(void) {
         running = false;
       }
     }
+
+    paint_canvas(&scene, &canvas);
+    if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
+      SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());
+      SDL_Quit();
+      return 1;
+    }
+    if (!SDL_UpdateWindowSurface(window)) {
+      SDL_Log("SDL_UpdateWindowSurface failed: %s", SDL_GetError());
+      SDL_Quit();
+      return 1;
+    }
   }
 
+  SDL_DestroySurface(canvas_surface);
   SDL_DestroyWindow(window);
   SDL_Quit();
   return 0;
+}
+
+//! Paint canvas from the scene
+void paint_canvas(Scene* scene, Canvas* canvas) {
+  int32_t width = static_cast<int32_t>(canvas->width);
+  int32_t height = static_cast<int32_t>(canvas->height);
+  for (int32_t x = (-1 * width) / 2; x < (width / 2); ++x) {
+    for (int32_t y = (-1 * height) / 2; y < (height / 2); ++y) {
+      Vec3 ray = canvas_to_viewport(x, y, scene, canvas);
+      float t_min = 1.0f;
+      float t_max = std::numeric_limits<float>::infinity();
+      Color color = trace_ray(scene->camera_origin, ray, t_min, t_max, scene);
+      canvas->put_pixel(x, y, color);
+    }
+  }
+}
+
+//! Convert a canvas point to a viewport point
+Vec3 canvas_to_viewport(float x, float y, Scene* scene, Canvas* canvas) {
+  Vec3 point = {};
+  point.x = x * (scene->viewport_width / canvas->width);
+  point.y = y * (scene->viewport_height / canvas->height);
+  point.z = scene->viewport_distance;
+
+  return point;
+}
+
+//! Find the intersection of the ray with objects in the scene
+Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
+                Scene* scene) {
+  float closest_t = std::numeric_limits<float>::infinity();
+  Sphere* closest_sphere = nullptr;
+  for (Sphere& sphere : scene->spheres) {
+    QuadraticResult result = intersect_ray_sphere(camera_origin, ray, &sphere);
+    if (result.t1 > t_min && result.t1 < t_max && result.t1 < closest_t) {
+      closest_t = result.t1;
+      closest_sphere = &sphere;
+    }
+    if (result.t2 > t_min && result.t2 < t_max && result.t2 < closest_t) {
+      closest_t = result.t2;
+      closest_sphere = &sphere;
+    }
+  }
+  if (closest_sphere == nullptr) {
+    return BACKGROUND_COLOR;
+  }
+  return closest_sphere->color;
+}
+
+//! Solve the quadratic equation to find where this ray intersects the sphere
+QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
+                                     Sphere* sphere) {
+  QuadraticResult result = {};
+
+  float r = sphere->radius;
+  Vec3 co = camera_origin - sphere->center;
+
+  float a = dot(ray, ray);
+  float b = 2 * dot(co, ray);
+  float c = dot(co, co) - r * r;
+
+  float discriminant = b * b - 4 * a * c;
+  if (discriminant < 0) {
+    result.t1 = std::numeric_limits<float>::infinity();
+    result.t2 = std::numeric_limits<float>::infinity();
+    return result;
+  }
+
+  result.t1 = (-b + std::sqrt(discriminant)) / (2 * a);
+  result.t2 = (-b - std::sqrt(discriminant)) / (2 * a);
+  return result;
 }
