@@ -1,5 +1,6 @@
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -25,6 +26,19 @@ struct Vec3 {
     this->z = z;
   }
 
+  Vec3& operator+=(const Vec3& rhs) {
+    this->x += rhs.x;
+    this->y += rhs.y;
+    this->z += rhs.z;
+    return *this;
+  }
+
+  Vec3 operator+(const Vec3& rhs) const {
+    Vec3 temp = *this;
+    temp += rhs;
+    return temp;
+  }
+
   Vec3& operator-=(const Vec3& rhs) {
     this->x -= rhs.x;
     this->y -= rhs.y;
@@ -37,6 +51,44 @@ struct Vec3 {
     temp -= rhs;
     return temp;
   }
+
+  Vec3& operator*=(float scalar) {
+    x *= scalar;
+    y *= scalar;
+    z *= scalar;
+    return *this;
+  }
+
+  friend Vec3 operator*(Vec3 lhs, float scalar) {
+    lhs *= scalar;
+    return lhs;
+  }
+
+  friend Vec3 operator*(float scalar, Vec3 rhs) {
+    rhs *= scalar;
+    return rhs;
+  }
+
+  Vec3& operator/=(float scalar) {
+    x /= scalar;
+    y /= scalar;
+    z /= scalar;
+    return *this;
+  }
+
+  friend Vec3 operator/(Vec3 lhs, float scalar) {
+    lhs /= scalar;
+    return lhs;
+  }
+
+  friend Vec3 operator/(float scalar, Vec3 rhs) {
+    rhs /= scalar;
+    return rhs;
+  }
+
+  float length() const { return std::sqrt(x * x + y * y + z * z); }
+
+  float lengthSquared() const { return x * x + y * y + z * z; }
 };
 
 //! A 24 bit color
@@ -59,6 +111,23 @@ struct Color {
     this->g = g;
     this->b = b;
     this->a = a;
+  }
+
+  Color& operator*=(float scalar) {
+    r = static_cast<uint8_t>(std::clamp(r * scalar, 0.0f, 255.0f));
+    g = static_cast<uint8_t>(std::clamp(g * scalar, 0.0f, 255.0f));
+    b = static_cast<uint8_t>(std::clamp(b * scalar, 0.0f, 255.0f));
+    return *this;
+  }
+
+  friend Color operator*(Color lhs, float scalar) {
+    lhs *= scalar;
+    return lhs;
+  }
+
+  friend Color operator*(float scalar, Color rhs) {
+    rhs *= scalar;
+    return rhs;
   }
 };
 
@@ -122,6 +191,7 @@ enum class LightType { Ambient, Directional, Point };
 struct Light {
   LightType type;
   float intensity;
+  //! position is direction for directional lights
   Vec3 position;
 
   Light()
@@ -175,6 +245,8 @@ Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
 QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
                                      Sphere* sphere);
 
+float compute_lighting(Vec3 point, Vec3 normal, Scene* scene);
+
 float dot(const Vec3& a, const Vec3& b) {
   return a.x * b.x + a.y * b.y + a.z * b.z;
 }
@@ -211,6 +283,7 @@ int main(void) {
   scene.spheres.emplace_back(1, Vec3(0, -1, 3), Color(255, 0, 0, 255));
   scene.spheres.emplace_back(1, Vec3(2, 0, 4), Color(0, 0, 255, 255));
   scene.spheres.emplace_back(1, Vec3(-2, 0, 4), Color(0, 255, 0, 255));
+  scene.spheres.emplace_back(5000, Vec3(0, -5001, 0), Color(255, 255, 0, 255));
 
   scene.lights.emplace_back(LightType::Ambient, 0.2f);
   scene.lights.emplace_back(LightType::Point, 0.6f, Vec3(2.0f, 1.0f, 0.0f));
@@ -309,7 +382,14 @@ Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
   if (closest_sphere == nullptr) {
     return BACKGROUND_COLOR;
   }
-  return closest_sphere->color;
+  // compute the intersection point of ray and sphere
+  Vec3 intersection_point = camera_origin + closest_t * ray;
+  // compute sphere normal at intersection point
+  Vec3 sphere_normal = intersection_point - closest_sphere->center;
+  // normalize the sphere_normal
+  sphere_normal = sphere_normal / sphere_normal.length();
+  return closest_sphere->color *
+         compute_lighting(intersection_point, sphere_normal, scene);
 }
 
 //! Solve the quadratic equation to find where this ray intersects the sphere
@@ -334,4 +414,30 @@ QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
   result.t1 = (-b + std::sqrt(discriminant)) / (2 * a);
   result.t2 = (-b - std::sqrt(discriminant)) / (2 * a);
   return result;
+}
+
+//! Compute light at point with given normal
+//! @param point is a point as Vec3
+//! @param normal is a normalized vector as Vec3
+float compute_lighting(Vec3 point, Vec3 normal, Scene* scene) {
+  float intensity = 0.0f;
+  for (Light& light : scene->lights) {
+    if (light.type == LightType::Ambient) {
+      intensity += light.intensity;
+    } else {
+      Vec3 light_vector;
+      if (light.type == LightType::Point) {
+        light_vector = light.position - point;
+      } else {
+        light_vector = light.position;
+      }
+
+      float n_dot_l = dot(normal, light_vector);
+      if (n_dot_l > 0) {
+        intensity += light.intensity * n_dot_l /
+                     (normal.length() * light_vector.length());
+      }
+    }
+  }
+  return intensity;
 }
