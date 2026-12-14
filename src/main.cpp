@@ -13,6 +13,18 @@ struct Vec3 {
   float y;
   float z;
 
+  Vec3() {
+    this->x = 0.0f;
+    this->y = 0.0f;
+    this->z = 0.0f;
+  }
+
+  Vec3(float x, float y, float z) {
+    this->x = x;
+    this->y = y;
+    this->z = z;
+  }
+
   Vec3& operator-=(const Vec3& rhs) {
     this->x -= rhs.x;
     this->y -= rhs.y;
@@ -34,6 +46,20 @@ struct Color {
   uint8_t b;
   // Alpha (unused right now)
   uint8_t a;
+
+  Color() {
+    this->r = 0;
+    this->g = 0;
+    this->b = 0;
+    this->a = 0;
+  }
+
+  Color(uint8_t r, uint8_t g, uint8_t b, uint8_t a) {
+    this->r = r;
+    this->g = g;
+    this->b = b;
+    this->a = a;
+  }
 };
 
 //! The canvas
@@ -76,6 +102,44 @@ struct Sphere {
   float radius;
   Vec3 center;
   Color color;
+
+  Sphere() {
+    this->radius = 0.0f;
+    this->center = Vec3();
+    this->color = Color();
+  }
+
+  Sphere(float radius, Vec3 center, Color color) {
+    this->radius = radius;
+    this->center = center;
+    this->color = color;
+  }
+};
+
+enum class LightType { Ambient, Directional, Point };
+
+//! A light
+struct Light {
+  LightType type;
+  float intensity;
+  Vec3 position;
+
+  Light()
+      : type(LightType::Ambient),
+        intensity(0.0f),
+        position({0.0f, 0.0f, 0.0f}) {}
+
+  Light(LightType type, float intensity, Vec3 position) {
+    this->type = type;
+    this->intensity = intensity;
+    this->position = position;
+  }
+
+  Light(LightType type, float intensity) {
+    this->type = type;
+    this->intensity = intensity;
+    this->position = {0.0f, 0.0f, 0.0f};
+  }
 };
 
 //! The scene
@@ -90,6 +154,8 @@ struct Scene {
   float viewport_distance;
   //! Spheres in the scene
   std::vector<Sphere> spheres;
+  //! Lights in the scene
+  std::vector<Light> lights;
 };
 
 //! Result of quadratic equation
@@ -119,7 +185,7 @@ float dot(const Vec3& a, const Vec3& b) {
 //! The screen is assumed to be the entire window
 constexpr int SCREEN_WIDTH = 600;
 constexpr int SCREEN_HEIGHT = 600;
-constexpr Color BACKGROUND_COLOR = {255, 255, 255, 255};
+const Color BACKGROUND_COLOR = Color(255, 255, 255, 255);
 
 int main(void) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -142,9 +208,14 @@ int main(void) {
   scene.viewport_height = 1;
   scene.viewport_distance = 1;
 
-  scene.spheres.push_back({1, {0, -1, 3}, {255, 0, 0, 255}});
-  scene.spheres.push_back({1, {2, 0, 4}, {0, 0, 255, 255}});
-  scene.spheres.push_back({1, {-2, 0, 4}, {0, 255, 0, 255}});
+  scene.spheres.emplace_back(1, Vec3(0, -1, 3), Color(255, 0, 0, 255));
+  scene.spheres.emplace_back(1, Vec3(2, 0, 4), Color(0, 0, 255, 255));
+  scene.spheres.emplace_back(1, Vec3(-2, 0, 4), Color(0, 255, 0, 255));
+
+  scene.lights.emplace_back(LightType::Ambient, 0.2f);
+  scene.lights.emplace_back(LightType::Point, 0.6f, Vec3(2.0f, 1.0f, 0.0f));
+  scene.lights.emplace_back(LightType::Directional, 0.2f,
+                            Vec3(1.0f, 4.0f, 4.0f));
 
   Canvas canvas = {};
   canvas.init(SCREEN_WIDTH, SCREEN_HEIGHT);
