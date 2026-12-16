@@ -171,17 +171,20 @@ struct Sphere {
   float radius;
   Vec3 center;
   Color color;
+  int32_t specular;
 
   Sphere() {
     this->radius = 0.0f;
     this->center = Vec3();
     this->color = Color();
+    this->specular = 0;
   }
 
-  Sphere(float radius, Vec3 center, Color color) {
+  Sphere(float radius, Vec3 center, Color color, int32_t specular) {
     this->radius = radius;
     this->center = center;
     this->color = color;
+    this->specular = specular;
   }
 };
 
@@ -245,7 +248,8 @@ Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
 QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
                                      Sphere* sphere);
 
-float compute_lighting(Vec3 point, Vec3 normal, Scene* scene);
+float compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
+                       Scene* scene);
 
 float dot(const Vec3& a, const Vec3& b) {
   return a.x * b.x + a.y * b.y + a.z * b.z;
@@ -280,10 +284,11 @@ int main(void) {
   scene.viewport_height = 1;
   scene.viewport_distance = 1;
 
-  scene.spheres.emplace_back(1, Vec3(0, -1, 3), Color(255, 0, 0, 255));
-  scene.spheres.emplace_back(1, Vec3(2, 0, 4), Color(0, 0, 255, 255));
-  scene.spheres.emplace_back(1, Vec3(-2, 0, 4), Color(0, 255, 0, 255));
-  scene.spheres.emplace_back(5000, Vec3(0, -5001, 0), Color(255, 255, 0, 255));
+  scene.spheres.emplace_back(1, Vec3(0, -1, 3), Color(255, 0, 0, 255), 500);
+  scene.spheres.emplace_back(1, Vec3(2, 0, 4), Color(0, 0, 255, 255), 500);
+  scene.spheres.emplace_back(1, Vec3(-2, 0, 4), Color(0, 255, 0, 255), 10);
+  scene.spheres.emplace_back(5000, Vec3(0, -5001, 0), Color(255, 255, 0, 255),
+                             1000);
 
   scene.lights.emplace_back(LightType::Ambient, 0.2f);
   scene.lights.emplace_back(LightType::Point, 0.6f, Vec3(2.0f, 1.0f, 0.0f));
@@ -389,7 +394,8 @@ Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
   // normalize the sphere_normal
   sphere_normal = sphere_normal / sphere_normal.length();
   return closest_sphere->color *
-         compute_lighting(intersection_point, sphere_normal, scene);
+         compute_lighting(intersection_point, sphere_normal, -1 * ray,
+                          closest_sphere->specular, scene);
 }
 
 //! Solve the quadratic equation to find where this ray intersects the sphere
@@ -417,9 +423,12 @@ QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
 }
 
 //! Compute light at point with given normal
-//! @param point is a point as Vec3
-//! @param normal is a normalized vector as Vec3
-float compute_lighting(Vec3 point, Vec3 normal, Scene* scene) {
+//! @param point is the point P on the surface
+//! @param normal is the surface normal vector
+//! @param view is the view vector from P to the camera
+//! @param specular is the specular exponent of the surface
+float compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
+                       Scene* scene) {
   float intensity = 0.0f;
   for (Light& light : scene->lights) {
     if (light.type == LightType::Ambient) {
@@ -432,10 +441,22 @@ float compute_lighting(Vec3 point, Vec3 normal, Scene* scene) {
         light_vector = light.position;
       }
 
+      // Diffuse
       float n_dot_l = dot(normal, light_vector);
       if (n_dot_l > 0) {
         intensity += light.intensity * n_dot_l /
                      (normal.length() * light_vector.length());
+      }
+
+      // Specular
+      if (specular != -1) {
+        Vec3 reflection = 2 * normal * dot(normal, light_vector) - light_vector;
+        float r_dot_v = dot(reflection, view);
+        if (r_dot_v > 0) {
+          intensity += light.intensity *
+                       std::pow(r_dot_v / (reflection.length() * view.length()),
+                                specular);
+        }
       }
     }
   }
