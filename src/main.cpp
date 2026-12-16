@@ -466,10 +466,21 @@ float compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
       intensity += light.intensity;
     } else {
       Vec3 light_vector;
+      float t_max = 0.0f;
       if (light.type == LightType::Point) {
         light_vector = light.position - point;
+        t_max = 1.0f;
       } else {
         light_vector = light.position;
+        t_max = std::numeric_limits<float>::infinity();
+      }
+
+      // Shadow check
+      ClosestIntersectionResult shadow_result =
+          closest_intersection(point, light_vector, 0.001, t_max, scene);
+      if (shadow_result.closest_sphere != nullptr) {
+        // no intensity from this light due to shadow
+        continue;
       }
 
       // Diffuse
