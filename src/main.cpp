@@ -237,6 +237,14 @@ struct QuadraticResult {
   float t2;
 };
 
+//! Result of closest intersection calculation
+struct ClosestIntersectionResult {
+  //! t value of the closest intersection
+  float closest_t;
+  //! Pointer to sphere in the scene. Owned by scene vector
+  Sphere* closest_sphere;
+};
+
 //! Function Definitions
 void paint_canvas(Scene* scene, Canvas* canvas);
 
@@ -368,22 +376,45 @@ Vec3 canvas_to_viewport(float x, float y, Scene* scene, Canvas* canvas) {
   return point;
 }
 
+//! Compute the intersection of the closest sphere for the
+//! ray cast from an origin point.
+//! @param origin_point The origin point P
+//! @param ray_vector The ray to cast D
+//! @param t_min The minimum value of t allowed for a valid intersection
+//! @param t_max The max value of t allowed for a valid intersection
+//! @param scene The scene to evaluate
+//! @return ClosestIntersectionResult containing the closest_t value and
+//! the sphere that was closest
+ClosestIntersectionResult closest_intersection(Vec3 origin_point,
+                                               Vec3 ray_vector, float t_min,
+                                               float t_max, Scene* scene) {
+  ClosestIntersectionResult intersection_result = {};
+  intersection_result.closest_t = std::numeric_limits<float>::infinity();
+  intersection_result.closest_sphere = nullptr;
+  for (Sphere& sphere : scene->spheres) {
+    QuadraticResult quad_result =
+        intersect_ray_sphere(origin_point, ray_vector, &sphere);
+    if (quad_result.t1 > t_min && quad_result.t1 < t_max &&
+        quad_result.t1 < intersection_result.closest_t) {
+      intersection_result.closest_t = quad_result.t1;
+      intersection_result.closest_sphere = &sphere;
+    }
+    if (quad_result.t2 > t_min && quad_result.t2 < t_max &&
+        quad_result.t2 < intersection_result.closest_t) {
+      intersection_result.closest_t = quad_result.t2;
+      intersection_result.closest_sphere = &sphere;
+    }
+  }
+  return intersection_result;
+}
+
 //! Find the intersection of the ray with objects in the scene
 Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
                 Scene* scene) {
-  float closest_t = std::numeric_limits<float>::infinity();
-  Sphere* closest_sphere = nullptr;
-  for (Sphere& sphere : scene->spheres) {
-    QuadraticResult result = intersect_ray_sphere(camera_origin, ray, &sphere);
-    if (result.t1 > t_min && result.t1 < t_max && result.t1 < closest_t) {
-      closest_t = result.t1;
-      closest_sphere = &sphere;
-    }
-    if (result.t2 > t_min && result.t2 < t_max && result.t2 < closest_t) {
-      closest_t = result.t2;
-      closest_sphere = &sphere;
-    }
-  }
+  ClosestIntersectionResult intersection_result =
+      closest_intersection(camera_origin, ray, t_min, t_max, scene);
+  Sphere* closest_sphere = intersection_result.closest_sphere;
+  float closest_t = intersection_result.closest_t;
   if (closest_sphere == nullptr) {
     return BACKGROUND_COLOR;
   }
