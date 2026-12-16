@@ -129,6 +129,19 @@ struct Color {
     rhs *= scalar;
     return rhs;
   }
+
+  Color& operator+=(const Color& rhs) {
+    this->r = static_cast<uint8_t>(std::clamp(r + rhs.r, 0, 255));
+    this->g = static_cast<uint8_t>(std::clamp(g + rhs.g, 0, 255));
+    this->b = static_cast<uint8_t>(std::clamp(b + rhs.b, 0, 255));
+    return *this;
+  }
+
+  Color operator+(const Color& rhs) const {
+    Color temp = *this;
+    temp += rhs;
+    return temp;
+  }
 };
 
 //! The canvas
@@ -172,19 +185,23 @@ struct Sphere {
   Vec3 center;
   Color color;
   int32_t specular;
+  float reflective;
 
   Sphere() {
     this->radius = 0.0f;
     this->center = Vec3();
     this->color = Color();
     this->specular = 0;
+    this->reflective = 0.0f;
   }
 
-  Sphere(float radius, Vec3 center, Color color, int32_t specular) {
+  Sphere(float radius, Vec3 center, Color color, int32_t specular,
+         float reflective) {
     this->radius = radius;
     this->center = center;
     this->color = color;
     this->specular = specular;
+    this->reflective = reflective;
   }
 };
 
@@ -251,7 +268,7 @@ void paint_canvas(Scene* scene, Canvas* canvas);
 Vec3 canvas_to_viewport(float x, float y, Scene* scene, Canvas* canvas);
 
 Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
-                Scene* scene);
+                int recursion_depth, Scene* scene);
 
 QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
                                      Sphere* sphere);
@@ -269,7 +286,7 @@ float dot(const Vec3& a, const Vec3& b) {
 //! The screen is assumed to be the entire window
 constexpr int SCREEN_WIDTH = 600;
 constexpr int SCREEN_HEIGHT = 600;
-const Color BACKGROUND_COLOR = Color(255, 255, 255, 255);
+const Color BACKGROUND_COLOR = Color(0, 0, 0, 255);
 
 int main(void) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -292,11 +309,12 @@ int main(void) {
   scene.viewport_height = 1;
   scene.viewport_distance = 1;
 
-  scene.spheres.emplace_back(1, Vec3(0, -1, 3), Color(255, 0, 0, 255), 500);
-  scene.spheres.emplace_back(1, Vec3(2, 0, 4), Color(0, 0, 255, 255), 500);
-  scene.spheres.emplace_back(1, Vec3(-2, 0, 4), Color(0, 255, 0, 255), 10);
+  scene.spheres.emplace_back(1, Vec3(0, -1, 3), Color(255, 0, 0, 255), 500,
+                             0.2);
+  scene.spheres.emplace_back(1, Vec3(2, 0, 4), Color(0, 0, 255, 255), 500, 0.3);
+  scene.spheres.emplace_back(1, Vec3(-2, 0, 4), Color(0, 255, 0, 255), 10, 0.4);
   scene.spheres.emplace_back(5000, Vec3(0, -5001, 0), Color(255, 255, 0, 255),
-                             1000);
+                             1000, 0.5);
 
   scene.lights.emplace_back(LightType::Ambient, 0.2f);
   scene.lights.emplace_back(LightType::Point, 0.6f, Vec3(2.0f, 1.0f, 0.0f));
@@ -360,7 +378,9 @@ void paint_canvas(Scene* scene, Canvas* canvas) {
       Vec3 ray = canvas_to_viewport(x, y, scene, canvas);
       float t_min = 1.0f;
       float t_max = std::numeric_limits<float>::infinity();
-      Color color = trace_ray(scene->camera_origin, ray, t_min, t_max, scene);
+      uint8_t recursion_depth = 3;
+      Color color = trace_ray(scene->camera_origin, ray, t_min, t_max,
+                              recursion_depth, scene);
       canvas->put_pixel(x, y, color);
     }
   }
@@ -408,25 +428,58 @@ ClosestIntersectionResult closest_intersection(Vec3 origin_point,
   return intersection_result;
 }
 
+//! Compute a reflected ray with respect to normal vector
+//! @param ray_vector the ray to reflect
+//! @param normal_vector the normal to reflect ray_vector with respect to
+Vec3 reflect_ray(Vec3 ray_vector, Vec3 normal_vector) {
+  return 2 * normal_vector * dot(normal_vector, ray_vector) - ray_vector;
+}
+
 //! Find the intersection of the ray with objects in the scene
+//! @param camera_origin The origin point from which to trace the ray
+//! @param ray The vector of the ray to trace
+//! @param t_min The minimum t value
+//! @param t_max The maximum t value
+//! @param recursion_depth The limit to which this can recurse for reflections
+//! @param scene The scene to trace ray through
 Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
-                Scene* scene) {
+                int recursion_depth, Scene* scene) {
   ClosestIntersectionResult intersection_result =
       closest_intersection(camera_origin, ray, t_min, t_max, scene);
   Sphere* closest_sphere = intersection_result.closest_sphere;
   float closest_t = intersection_result.closest_t;
+
   if (closest_sphere == nullptr) {
     return BACKGROUND_COLOR;
   }
+
+  // Compute the local color
   // compute the intersection point of ray and sphere
   Vec3 intersection_point = camera_origin + closest_t * ray;
   // compute sphere normal at intersection point
   Vec3 sphere_normal = intersection_point - closest_sphere->center;
   // normalize the sphere_normal
   sphere_normal = sphere_normal / sphere_normal.length();
-  return closest_sphere->color *
-         compute_lighting(intersection_point, sphere_normal, -1 * ray,
-                          closest_sphere->specular, scene);
+  Color local_color =
+      closest_sphere->color * compute_lighting(intersection_point,
+                                               sphere_normal, -1 * ray,
+                                               closest_sphere->specular, scene);
+
+  // If we hit the recursion limit or the object is not reflective, we're done
+  float reflective = closest_sphere->reflective;
+  if (recursion_depth <= 0 || reflective <= 0) {
+    return local_color;
+  }
+
+  // Compute the reflected color
+  Vec3 reflected_ray = reflect_ray(-1 * ray, sphere_normal);
+  float reflected_t_min = 0.001;
+  float reflected_t_max = std::numeric_limits<float>::infinity();
+  Color reflected_color =
+      trace_ray(intersection_point, reflected_ray, reflected_t_min,
+                reflected_t_max, recursion_depth - 1, scene);
+
+  return local_color * (1 - reflective) + reflected_color * reflective;
 }
 
 //! Solve the quadratic equation to find where this ray intersects the sphere
@@ -492,7 +545,7 @@ float compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
 
       // Specular
       if (specular != -1) {
-        Vec3 reflection = 2 * normal * dot(normal, light_vector) - light_vector;
+        Vec3 reflection = reflect_ray(light_vector, normal);
         float r_dot_v = dot(reflection, view);
         if (r_dot_v > 0) {
           intensity += light.intensity *
