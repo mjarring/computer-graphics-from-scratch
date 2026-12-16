@@ -309,6 +309,18 @@ int main(void) {
     return 1;
   }
 
+  paint_canvas(&scene, &canvas);
+  if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
+    SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());
+    SDL_Quit();
+    return 1;
+  }
+  if (!SDL_UpdateWindowSurface(window)) {
+    SDL_Log("SDL_UpdateWindowSurface failed: %s", SDL_GetError());
+    SDL_Quit();
+    return 1;
+  }
+
   bool running = true;
   SDL_Event event;
 
@@ -317,18 +329,6 @@ int main(void) {
       if (event.type == SDL_EVENT_QUIT) {
         running = false;
       }
-    }
-
-    paint_canvas(&scene, &canvas);
-    if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
-      SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());
-      SDL_Quit();
-      return 1;
-    }
-    if (!SDL_UpdateWindowSurface(window)) {
-      SDL_Log("SDL_UpdateWindowSurface failed: %s", SDL_GetError());
-      SDL_Quit();
-      return 1;
     }
   }
 
