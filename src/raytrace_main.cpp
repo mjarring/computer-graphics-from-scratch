@@ -91,6 +91,40 @@ struct Vec3 {
   double lengthSquared() const { return x * x + y * y + z * z; }
 };
 
+//! A matrix of 3 Vec3
+struct Mat3 {
+  Vec3 i;
+  Vec3 j;
+  Vec3 k;
+
+  Mat3() {
+    this->i = Vec3();
+    this->j = Vec3();
+    this->k = Vec3();
+  }
+
+  Mat3(Vec3 i, Vec3 j, Vec3 k) {
+    this->i = i;
+    this->j = j;
+    this->k = k;
+  }
+
+  Vec3 multiply(Vec3 vector) {
+    Vec3 result = Vec3();
+    result.x =
+        this->i.x * vector.x + this->i.y * vector.y + this->i.z * vector.z;
+    result.y =
+        this->j.x * vector.x + this->j.y * vector.y + this->j.z * vector.z;
+    result.z =
+        this->k.x * vector.x + this->k.y * vector.y + this->k.z * vector.z;
+    return result;
+  }
+
+  static Mat3 identity() {
+    return Mat3(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1));
+  }
+};
+
 //! A 24 bit color
 struct Color {
   uint8_t r;
@@ -211,7 +245,7 @@ enum class LightType { Ambient, Directional, Point };
 struct Light {
   LightType type;
   double intensity;
-  //! position is direction for directional lights
+  //! Position is direction for directional lights
   Vec3 position;
 
   Light()
@@ -230,10 +264,27 @@ struct Light {
   }
 };
 
+//! The camera
+struct Camera {
+  //! Position of the camera in the scene
+  Vec3 position;
+  Mat3 rotation;
+
+  Camera() {
+    this->position = Vec3();
+    this->rotation = Mat3();
+  }
+
+  Camera(Vec3 position, Mat3 rotation) {
+    this->position = position;
+    this->rotation = rotation;
+  }
+};
+
 //! The scene
 struct Scene {
-  //! Position of the camera in the scene
-  Vec3 camera_origin;
+  //! The camera
+  Camera camera;
   //! Width of the viewport
   double viewport_width;
   //! Height of the viewport
@@ -302,7 +353,10 @@ int main(void) {
 
   // Initialize structs for rendering
   Scene scene = {};
-  scene.camera_origin = {0, 0, 0};
+  scene.camera = Camera(
+      Vec3(3, 0, 1),
+      Mat3(Vec3(std::sqrt(2.0) / 2, 0, -std::sqrt(2.0) / 2), Vec3(0, 1, 0),
+           Vec3(std::sqrt(2.0) / 2, 0, std::sqrt(2.0) / 2)));
   scene.viewport_width = 1;
   scene.viewport_height = 1;
   scene.viewport_distance = 1;
@@ -372,11 +426,12 @@ void paint_canvas(Scene* scene, Canvas* canvas) {
   int32_t height = static_cast<int32_t>(canvas->height);
   for (int32_t x = (-1 * width) / 2; x < (width / 2); ++x) {
     for (int32_t y = (-1 * height) / 2; y < (height / 2); ++y) {
-      Vec3 ray = canvas_to_viewport(x, y, scene, canvas);
+      Vec3 ray = scene->camera.rotation.multiply(
+          canvas_to_viewport(x, y, scene, canvas));
       double t_min = 1.0;
       double t_max = std::numeric_limits<double>::infinity();
       uint8_t recursion_depth = 3;
-      Color color = trace_ray(scene->camera_origin, ray, t_min, t_max,
+      Color color = trace_ray(scene->camera.position, ray, t_min, t_max,
                               recursion_depth, scene);
       canvas->put_pixel(x, y, color);
     }
