@@ -14,6 +14,6 @@ mkdir -p build
 pushd build
 
 # Compile
-clang++ $cc_cflags_debug ../src/main.cpp $cc_link -o raytrace
+clang++ $cc_cflags_debug ../src/raytrace_main.cpp $cc_link -o raytrace
 
 popd
