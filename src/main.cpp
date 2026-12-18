@@ -10,17 +10,17 @@
 
 //! A point or vector in the scene
 struct Vec3 {
-  float x;
-  float y;
-  float z;
+  double x;
+  double y;
+  double z;
 
   Vec3() {
-    this->x = 0.0f;
-    this->y = 0.0f;
-    this->z = 0.0f;
+    this->x = 0.0;
+    this->y = 0.0;
+    this->z = 0.0;
   }
 
-  Vec3(float x, float y, float z) {
+  Vec3(double x, double y, double z) {
     this->x = x;
     this->y = y;
     this->z = z;
@@ -52,43 +52,43 @@ struct Vec3 {
     return temp;
   }
 
-  Vec3& operator*=(float scalar) {
+  Vec3& operator*=(double scalar) {
     x *= scalar;
     y *= scalar;
     z *= scalar;
     return *this;
   }
 
-  friend Vec3 operator*(Vec3 lhs, float scalar) {
+  friend Vec3 operator*(Vec3 lhs, double scalar) {
     lhs *= scalar;
     return lhs;
   }
 
-  friend Vec3 operator*(float scalar, Vec3 rhs) {
+  friend Vec3 operator*(double scalar, Vec3 rhs) {
     rhs *= scalar;
     return rhs;
   }
 
-  Vec3& operator/=(float scalar) {
+  Vec3& operator/=(double scalar) {
     x /= scalar;
     y /= scalar;
     z /= scalar;
     return *this;
   }
 
-  friend Vec3 operator/(Vec3 lhs, float scalar) {
+  friend Vec3 operator/(Vec3 lhs, double scalar) {
     lhs /= scalar;
     return lhs;
   }
 
-  friend Vec3 operator/(float scalar, Vec3 rhs) {
+  friend Vec3 operator/(double scalar, Vec3 rhs) {
     rhs /= scalar;
     return rhs;
   }
 
-  float length() const { return std::sqrt(x * x + y * y + z * z); }
+  double length() const { return std::sqrt(x * x + y * y + z * z); }
 
-  float lengthSquared() const { return x * x + y * y + z * z; }
+  double lengthSquared() const { return x * x + y * y + z * z; }
 };
 
 //! A 24 bit color
@@ -113,19 +113,19 @@ struct Color {
     this->a = a;
   }
 
-  Color& operator*=(float scalar) {
-    r = static_cast<uint8_t>(std::clamp(r * scalar, 0.0f, 255.0f));
-    g = static_cast<uint8_t>(std::clamp(g * scalar, 0.0f, 255.0f));
-    b = static_cast<uint8_t>(std::clamp(b * scalar, 0.0f, 255.0f));
+  Color& operator*=(double scalar) {
+    r = static_cast<uint8_t>(std::clamp(r * scalar, 0.0, 255.0));
+    g = static_cast<uint8_t>(std::clamp(g * scalar, 0.0, 255.0));
+    b = static_cast<uint8_t>(std::clamp(b * scalar, 0.0, 255.0));
     return *this;
   }
 
-  friend Color operator*(Color lhs, float scalar) {
+  friend Color operator*(Color lhs, double scalar) {
     lhs *= scalar;
     return lhs;
   }
 
-  friend Color operator*(float scalar, Color rhs) {
+  friend Color operator*(double scalar, Color rhs) {
     rhs *= scalar;
     return rhs;
   }
@@ -181,22 +181,22 @@ struct Canvas {
 
 //! A sphere in the scene
 struct Sphere {
-  float radius;
+  double radius;
   Vec3 center;
   Color color;
   int32_t specular;
-  float reflective;
+  double reflective;
 
   Sphere() {
-    this->radius = 0.0f;
+    this->radius = 0.0;
     this->center = Vec3();
     this->color = Color();
     this->specular = 0;
-    this->reflective = 0.0f;
+    this->reflective = 0.0;
   }
 
-  Sphere(float radius, Vec3 center, Color color, int32_t specular,
-         float reflective) {
+  Sphere(double radius, Vec3 center, Color color, int32_t specular,
+         double reflective) {
     this->radius = radius;
     this->center = center;
     this->color = color;
@@ -210,25 +210,23 @@ enum class LightType { Ambient, Directional, Point };
 //! A light
 struct Light {
   LightType type;
-  float intensity;
+  double intensity;
   //! position is direction for directional lights
   Vec3 position;
 
   Light()
-      : type(LightType::Ambient),
-        intensity(0.0f),
-        position({0.0f, 0.0f, 0.0f}) {}
+      : type(LightType::Ambient), intensity(0.0), position({0.0, 0.0, 0.0}) {}
 
-  Light(LightType type, float intensity, Vec3 position) {
+  Light(LightType type, double intensity, Vec3 position) {
     this->type = type;
     this->intensity = intensity;
     this->position = position;
   }
 
-  Light(LightType type, float intensity) {
+  Light(LightType type, double intensity) {
     this->type = type;
     this->intensity = intensity;
-    this->position = {0.0f, 0.0f, 0.0f};
+    this->position = {0.0, 0.0, 0.0};
   }
 };
 
@@ -237,11 +235,11 @@ struct Scene {
   //! Position of the camera in the scene
   Vec3 camera_origin;
   //! Width of the viewport
-  float viewport_width;
+  double viewport_width;
   //! Height of the viewport
-  float viewport_height;
+  double viewport_height;
   //! Distance between camera_origin and viewport
-  float viewport_distance;
+  double viewport_distance;
   //! Spheres in the scene
   std::vector<Sphere> spheres;
   //! Lights in the scene
@@ -250,14 +248,14 @@ struct Scene {
 
 //! Result of quadratic equation
 struct QuadraticResult {
-  float t1;
-  float t2;
+  double t1;
+  double t2;
 };
 
 //! Result of closest intersection calculation
 struct ClosestIntersectionResult {
   //! t value of the closest intersection
-  float closest_t;
+  double closest_t;
   //! Pointer to sphere in the scene. Owned by scene vector
   Sphere* closest_sphere;
 };
@@ -265,18 +263,18 @@ struct ClosestIntersectionResult {
 //! Function Definitions
 void paint_canvas(Scene* scene, Canvas* canvas);
 
-Vec3 canvas_to_viewport(float x, float y, Scene* scene, Canvas* canvas);
+Vec3 canvas_to_viewport(double x, double y, Scene* scene, Canvas* canvas);
 
-Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
+Color trace_ray(Vec3 camera_origin, Vec3 ray, double t_min, double t_max,
                 int recursion_depth, Scene* scene);
 
 QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
                                      Sphere* sphere);
 
-float compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
-                       Scene* scene);
+double compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
+                        Scene* scene);
 
-float dot(const Vec3& a, const Vec3& b) {
+double dot(const Vec3& a, const Vec3& b) {
   return a.x * b.x + a.y * b.y + a.z * b.z;
 }
 
@@ -316,10 +314,9 @@ int main(void) {
   scene.spheres.emplace_back(5000, Vec3(0, -5001, 0), Color(255, 255, 0, 255),
                              1000, 0.5);
 
-  scene.lights.emplace_back(LightType::Ambient, 0.2f);
-  scene.lights.emplace_back(LightType::Point, 0.6f, Vec3(2.0f, 1.0f, 0.0f));
-  scene.lights.emplace_back(LightType::Directional, 0.2f,
-                            Vec3(1.0f, 4.0f, 4.0f));
+  scene.lights.emplace_back(LightType::Ambient, 0.2);
+  scene.lights.emplace_back(LightType::Point, 0.6, Vec3(2.0, 1.0, 0.0));
+  scene.lights.emplace_back(LightType::Directional, 0.2, Vec3(1.0, 4.0, 4.0));
 
   Canvas canvas = {};
   canvas.init(SCREEN_WIDTH, SCREEN_HEIGHT);
@@ -376,8 +373,8 @@ void paint_canvas(Scene* scene, Canvas* canvas) {
   for (int32_t x = (-1 * width) / 2; x < (width / 2); ++x) {
     for (int32_t y = (-1 * height) / 2; y < (height / 2); ++y) {
       Vec3 ray = canvas_to_viewport(x, y, scene, canvas);
-      float t_min = 1.0f;
-      float t_max = std::numeric_limits<float>::infinity();
+      double t_min = 1.0;
+      double t_max = std::numeric_limits<double>::infinity();
       uint8_t recursion_depth = 3;
       Color color = trace_ray(scene->camera_origin, ray, t_min, t_max,
                               recursion_depth, scene);
@@ -387,7 +384,7 @@ void paint_canvas(Scene* scene, Canvas* canvas) {
 }
 
 //! Convert a canvas point to a viewport point
-Vec3 canvas_to_viewport(float x, float y, Scene* scene, Canvas* canvas) {
+Vec3 canvas_to_viewport(double x, double y, Scene* scene, Canvas* canvas) {
   Vec3 point = {};
   point.x = x * (scene->viewport_width / canvas->width);
   point.y = y * (scene->viewport_height / canvas->height);
@@ -406,10 +403,10 @@ Vec3 canvas_to_viewport(float x, float y, Scene* scene, Canvas* canvas) {
 //! @return ClosestIntersectionResult containing the closest_t value and
 //! the sphere that was closest
 ClosestIntersectionResult closest_intersection(Vec3 origin_point,
-                                               Vec3 ray_vector, float t_min,
-                                               float t_max, Scene* scene) {
+                                               Vec3 ray_vector, double t_min,
+                                               double t_max, Scene* scene) {
   ClosestIntersectionResult intersection_result = {};
-  intersection_result.closest_t = std::numeric_limits<float>::infinity();
+  intersection_result.closest_t = std::numeric_limits<double>::infinity();
   intersection_result.closest_sphere = nullptr;
   for (Sphere& sphere : scene->spheres) {
     QuadraticResult quad_result =
@@ -442,12 +439,12 @@ Vec3 reflect_ray(Vec3 ray_vector, Vec3 normal_vector) {
 //! @param t_max The maximum t value
 //! @param recursion_depth The limit to which this can recurse for reflections
 //! @param scene The scene to trace ray through
-Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
+Color trace_ray(Vec3 camera_origin, Vec3 ray, double t_min, double t_max,
                 int recursion_depth, Scene* scene) {
   ClosestIntersectionResult intersection_result =
       closest_intersection(camera_origin, ray, t_min, t_max, scene);
   Sphere* closest_sphere = intersection_result.closest_sphere;
-  float closest_t = intersection_result.closest_t;
+  double closest_t = intersection_result.closest_t;
 
   if (closest_sphere == nullptr) {
     return BACKGROUND_COLOR;
@@ -466,15 +463,15 @@ Color trace_ray(Vec3 camera_origin, Vec3 ray, float t_min, float t_max,
                                                closest_sphere->specular, scene);
 
   // If we hit the recursion limit or the object is not reflective, we're done
-  float reflective = closest_sphere->reflective;
+  double reflective = closest_sphere->reflective;
   if (recursion_depth <= 0 || reflective <= 0) {
     return local_color;
   }
 
   // Compute the reflected color
   Vec3 reflected_ray = reflect_ray(-1 * ray, sphere_normal);
-  float reflected_t_min = 0.001;
-  float reflected_t_max = std::numeric_limits<float>::infinity();
+  double reflected_t_min = 0.001;
+  double reflected_t_max = std::numeric_limits<double>::infinity();
   Color reflected_color =
       trace_ray(intersection_point, reflected_ray, reflected_t_min,
                 reflected_t_max, recursion_depth - 1, scene);
@@ -487,17 +484,17 @@ QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
                                      Sphere* sphere) {
   QuadraticResult result = {};
 
-  float r = sphere->radius;
+  double r = sphere->radius;
   Vec3 co = camera_origin - sphere->center;
 
-  float a = dot(ray, ray);
-  float b = 2 * dot(co, ray);
-  float c = dot(co, co) - r * r;
+  double a = dot(ray, ray);
+  double b = 2 * dot(co, ray);
+  double c = dot(co, co) - r * r;
 
-  float discriminant = b * b - 4 * a * c;
+  double discriminant = b * b - 4 * a * c;
   if (discriminant < 0) {
-    result.t1 = std::numeric_limits<float>::infinity();
-    result.t2 = std::numeric_limits<float>::infinity();
+    result.t1 = std::numeric_limits<double>::infinity();
+    result.t2 = std::numeric_limits<double>::infinity();
     return result;
   }
 
@@ -511,21 +508,21 @@ QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
 //! @param normal is the surface normal vector
 //! @param view is the view vector from P to the camera
 //! @param specular is the specular exponent of the surface
-float compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
-                       Scene* scene) {
-  float intensity = 0.0f;
+double compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
+                        Scene* scene) {
+  double intensity = 0.0;
   for (Light& light : scene->lights) {
     if (light.type == LightType::Ambient) {
       intensity += light.intensity;
     } else {
       Vec3 light_vector;
-      float t_max = 0.0f;
+      double t_max = 0.0;
       if (light.type == LightType::Point) {
         light_vector = light.position - point;
-        t_max = 1.0f;
+        t_max = 1.0;
       } else {
         light_vector = light.position;
-        t_max = std::numeric_limits<float>::infinity();
+        t_max = std::numeric_limits<double>::infinity();
       }
 
       // Shadow check
@@ -537,7 +534,7 @@ float compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
       }
 
       // Diffuse
-      float n_dot_l = dot(normal, light_vector);
+      double n_dot_l = dot(normal, light_vector);
       if (n_dot_l > 0) {
         intensity += light.intensity * n_dot_l /
                      (normal.length() * light_vector.length());
@@ -546,7 +543,7 @@ float compute_lighting(Vec3 point, Vec3 normal, Vec3 view, int32_t specular,
       // Specular
       if (specular != -1) {
         Vec3 reflection = reflect_ray(light_vector, normal);
-        float r_dot_v = dot(reflection, view);
+        double r_dot_v = dot(reflection, view);
         if (r_dot_v > 0) {
           intensity += light.intensity *
                        std::pow(r_dot_v / (reflection.length() * view.length()),
