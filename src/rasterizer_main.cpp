@@ -19,8 +19,8 @@ int main(void) {
     return 1;
   }
 
-  Canvas canvas = {};
-  canvas.init(SCREEN_WIDTH, SCREEN_HEIGHT);
+  Color background = Color(255, 255, 255, 255);
+  Canvas canvas = Canvas(SCREEN_WIDTH, SCREEN_HEIGHT, background);
   SDL_Surface* canvas_surface = SDL_CreateSurfaceFrom(
       SCREEN_WIDTH, SCREEN_HEIGHT, SDL_PIXELFORMAT_ABGR8888,
       canvas.pixels_.data(),

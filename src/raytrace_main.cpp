@@ -283,8 +283,7 @@ int main(void) {
   scene.lights.emplace_back(LightType::Point, 0.6, Vec3(2.0, 1.0, 0.0));
   scene.lights.emplace_back(LightType::Directional, 0.2, Vec3(1.0, 4.0, 4.0));
 
-  Canvas canvas = {};
-  canvas.init(SCREEN_WIDTH, SCREEN_HEIGHT);
+  Canvas canvas = Canvas(SCREEN_WIDTH, SCREEN_HEIGHT, background_color());
   SDL_Surface* canvas_surface = SDL_CreateSurfaceFrom(
       SCREEN_WIDTH, SCREEN_HEIGHT, SDL_PIXELFORMAT_ABGR8888,
       canvas.pixels_.data(),

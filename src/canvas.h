@@ -13,10 +13,10 @@ struct Canvas {
   uint32_t height_;
   std::vector<Color> pixels_;
 
-  void init(uint32_t width, uint32_t height) {
+  Canvas(uint32_t width, uint32_t height, Color background) {
     this->width_ = width;
     this->height_ = height;
-    this->pixels_ = std::vector<Color>(width * height, {0, 0, 0, 255});
+    this->pixels_ = std::vector<Color>(width * height, background);
   }
 
   //! Puts a color in a specific pixel
