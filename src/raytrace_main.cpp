@@ -344,7 +344,7 @@ int main(void) {
   }
 
   SDL_Window* window =
-      SDL_CreateWindow("Graphics from Scratch", SCREEN_WIDTH, SCREEN_HEIGHT, 0);
+      SDL_CreateWindow("Raytracer", SCREEN_WIDTH, SCREEN_HEIGHT, 0);
   if (!window) {
     SDL_Log("SDL_CreateWindow failed: %s", SDL_GetError());
     SDL_Quit();
