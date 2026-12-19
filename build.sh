@@ -15,5 +15,6 @@ pushd build
 
 # Compile
 clang++ $cc_cflags_debug ../src/raytrace_main.cpp $cc_link -o raytrace
+clang++ $cc_cflags_debug ../src/rasterizer_main.cpp $cc_link -o rasterizer
 
 popd
