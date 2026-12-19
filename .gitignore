@@ -1,2 +1,6 @@
+# Direnv cache
 .direnv/
+# Build directory
 build/
+# Clangd cache
+.cache/

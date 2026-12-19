@@ -25,6 +25,10 @@
               pkgs.pre-commit
               pkgs.pkg-config
               pkgs.sdl3
+              pkgs.python3
+              pkgs.ninja
+              pkgs.meson
+              pkgs.clang-tools
             ];
           };
         }
