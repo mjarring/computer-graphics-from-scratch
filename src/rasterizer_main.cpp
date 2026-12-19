@@ -1,9 +1,24 @@
 #include <SDL3/SDL.h>
 
+#include <cstdint>
+
 #include "canvas.h"
+#include "color.h"
+#include "vector.h"
 
 constexpr int SCREEN_WIDTH = 600;
 constexpr int SCREEN_HEIGHT = 600;
+
+static void draw_line(Canvas* canvas, Vec2 point_zero, Vec2 point_one,
+                      Color line_color) {
+  double a = (point_one.y_ - point_zero.y_) / (point_one.x_ - point_zero.x_);
+  double b = point_zero.y_ - a * point_zero.x_;
+  for (int32_t x = static_cast<int32_t>(point_zero.x_);
+       x <= static_cast<int32_t>(point_one.x_); ++x) {
+    int32_t y = static_cast<int32_t>(a * x + b);
+    canvas->put_pixel(x, y, line_color);
+  }
+}
 
 int main(void) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
@@ -39,7 +54,10 @@ int main(void) {
     return 1;
   }
 
-  // TODO: Draw line here
+  Vec2 point_zero = Vec2(0, 0);
+  Vec2 point_one = Vec2(50, 50);
+  Color line_color = Color(0, 0, 0, 255);
+  draw_line(&canvas, point_zero, point_one, line_color);
 
   if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
     SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());

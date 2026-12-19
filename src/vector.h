@@ -1,6 +1,22 @@
 #pragma once
 
-//! A vector with 3 values
+//! A vector with 2 components
+struct Vec2 {
+  double x_;
+  double y_;
+
+  Vec2() {
+    this->x_ = 0.0;
+    this->y_ = 0.0;
+  }
+
+  Vec2(double x, double y) {
+    this->x_ = x;
+    this->y_ = y;
+  }
+};
+
+//! A vector with 3 components
 struct Vec3 {
   double x_;
   double y_;
