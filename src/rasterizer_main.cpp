@@ -1,5 +1,7 @@
 #include <SDL3/SDL.h>
 
+#include "canvas.h"
+
 constexpr int SCREEN_WIDTH = 600;
 constexpr int SCREEN_HEIGHT = 600;
 
@@ -17,6 +19,39 @@ int main(void) {
     return 1;
   }
 
+  Canvas canvas = {};
+  canvas.init(SCREEN_WIDTH, SCREEN_HEIGHT);
+  SDL_Surface* canvas_surface = SDL_CreateSurfaceFrom(
+      SCREEN_WIDTH, SCREEN_HEIGHT, SDL_PIXELFORMAT_ABGR8888,
+      canvas.pixels_.data(),
+      static_cast<int32_t>(canvas.width_ * sizeof(Color)));
+  if (!canvas_surface) {
+    SDL_Log("SDL_CreateSurfaceFrom failed: %s", SDL_GetError());
+    SDL_Quit();
+    return 1;
+  }
+
+  // Fetch the window surface outside the loop since it cannot be re-sized
+  SDL_Surface* window_surface = SDL_GetWindowSurface(window);
+  if (!window_surface) {
+    SDL_Log("SDL_GetWindowSurface failed: %s", SDL_GetError());
+    SDL_Quit();
+    return 1;
+  }
+
+  // TODO: Draw line here
+
+  if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
+    SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());
+    SDL_Quit();
+    return 1;
+  }
+  if (!SDL_UpdateWindowSurface(window)) {
+    SDL_Log("SDL_UpdateWindowSurface failed: %s", SDL_GetError());
+    SDL_Quit();
+    return 1;
+  }
+
   bool running = true;
   SDL_Event event;
 
@@ -28,6 +63,7 @@ int main(void) {
     }
   }
 
+  SDL_DestroySurface(canvas_surface);
   SDL_DestroyWindow(window);
   SDL_Quit();
   return 0;
