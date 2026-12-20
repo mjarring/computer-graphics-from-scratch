@@ -14,6 +14,12 @@ struct Vec2 {
     this->x_ = x;
     this->y_ = y;
   }
+
+  static void swap(Vec2* one, Vec2* two) {
+    Vec2 temp = *one;
+    *one = *two;
+    *two = temp;
+  }
 };
 
 //! A vector with 3 components
