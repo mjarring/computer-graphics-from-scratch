@@ -12,11 +12,11 @@ constexpr int SCREEN_HEIGHT = 600;
 static void draw_line(Canvas* canvas, Vec2 point_zero, Vec2 point_one,
                       Color line_color) {
   double a = (point_one.y_ - point_zero.y_) / (point_one.x_ - point_zero.x_);
-  double b = point_zero.y_ - a * point_zero.x_;
+  int32_t y = static_cast<int32_t>(point_zero.y_);
   for (int32_t x = static_cast<int32_t>(point_zero.x_);
        x <= static_cast<int32_t>(point_one.x_); ++x) {
-    int32_t y = static_cast<int32_t>(a * x + b);
     canvas->put_pixel(x, y, line_color);
+    y = static_cast<int32_t>(y + a);
   }
 }
 
