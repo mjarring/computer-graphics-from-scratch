@@ -9,19 +9,64 @@
 constexpr int SCREEN_WIDTH = 600;
 constexpr int SCREEN_HEIGHT = 600;
 
+//! @brief Return real values interpolated between independent_zero and
+//! independent_one
+static std::vector<double> interpolate(int32_t independent_zero,
+                                       double dependent_zero,
+                                       int32_t independent_one,
+                                       double dependent_one) {
+  std::vector<double> values;
+
+  // Handle special case for single value of i
+  if (independent_zero == independent_one) {
+    values.push_back(dependent_zero);
+    return values;
+  }
+
+  double a = (dependent_one - dependent_zero) /
+             static_cast<double>(independent_one - independent_zero);
+  double d = dependent_zero;
+  for (int32_t i = independent_zero; i <= independent_one; ++i) {
+    values.push_back(d);
+    d += a;
+  }
+  return values;
+}
+
+//! @brief Draw a line between point_zero and point_one
 static void draw_line(Canvas* canvas, Vec2 point_zero, Vec2 point_one,
                       Color line_color) {
-  // Make sure x0 > x1
-  if (point_zero.x_ > point_one.x_) {
-    Vec2::swap(&point_zero, &point_one);
-  }
-  double a = static_cast<double>(point_one.y_ - point_zero.y_) /
-             static_cast<double>(point_one.x_ - point_zero.x_);
-  double y = point_zero.y_;
-  for (int32_t x = static_cast<int32_t>(point_zero.x_);
-       x <= static_cast<int32_t>(point_one.x_); ++x) {
-    canvas->put_pixel(x, static_cast<int32_t>(y), line_color);
-    y = y + a;
+  if (std::abs(point_one.x_ - point_zero.x_) >
+      std::abs(point_one.y_ - point_zero.y_)) {
+    // Line is horizontal-ish
+    // Make sure x0 < x1
+    if (point_zero.x_ > point_one.x_) {
+      Vec2::swap(&point_zero, &point_one);
+    }
+    std::vector<double> y_values =
+        interpolate(static_cast<int32_t>(point_zero.x_), point_zero.y_,
+                    static_cast<int32_t>(point_one.x_), point_one.y_);
+    for (int32_t x = static_cast<int32_t>(point_zero.x_);
+         x <= static_cast<int32_t>(point_one.x_); ++x) {
+      int32_t y = static_cast<int32_t>(y_values[static_cast<size_t>(
+          x - static_cast<int32_t>(point_zero.x_))]);
+      canvas->put_pixel(x, y, line_color);
+    }
+  } else {
+    // Line is vertical-ish
+    // Make sure y0 < y1
+    if (point_zero.y_ > point_one.y_) {
+      Vec2::swap(&point_zero, &point_one);
+    }
+    std::vector<double> x_values =
+        interpolate(static_cast<int32_t>(point_zero.y_), point_zero.x_,
+                    static_cast<int32_t>(point_one.y_), point_one.x_);
+    for (int32_t y = static_cast<int32_t>(point_zero.y_);
+         y <= static_cast<int32_t>(point_one.y_); ++y) {
+      int32_t x = static_cast<int32_t>(x_values[static_cast<size_t>(
+          y - static_cast<int32_t>(point_zero.y_))]);
+      canvas->put_pixel(x, y, line_color);
+    }
   }
 }
 
@@ -59,9 +104,12 @@ int main(void) {
     return 1;
   }
 
-  Vec2 point_zero = Vec2(240, 120);
-  Vec2 point_one = Vec2(-200, -100);
+  Vec2 point_zero = Vec2(-50, -200);
+  Vec2 point_one = Vec2(60, 240);
   Color line_color = Color(0, 0, 0, 255);
+  draw_line(&canvas, point_zero, point_one, line_color);
+  point_zero = Vec2(-200, -100);
+  point_one = Vec2(240, 120);
   draw_line(&canvas, point_zero, point_one, line_color);
 
   if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
