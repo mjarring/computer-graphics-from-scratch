@@ -70,6 +70,15 @@ static void draw_line(Canvas* canvas, Vec2 point_zero, Vec2 point_one,
   }
 }
 
+//! @brief Draw a wireframe triangle
+static void draw_wireframe_triangle(Canvas* canvas, Vec2 point_zero,
+                                    Vec2 point_one, Vec2 point_two,
+                                    Color line_color) {
+  draw_line(canvas, point_zero, point_one, line_color);
+  draw_line(canvas, point_one, point_two, line_color);
+  draw_line(canvas, point_two, point_zero, line_color);
+}
+
 int main(void) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     SDL_Log("SDL_Init failed: %s", SDL_GetError());
@@ -104,13 +113,13 @@ int main(void) {
     return 1;
   }
 
-  Vec2 point_zero = Vec2(-50, -200);
-  Vec2 point_one = Vec2(60, 240);
+  // Draw stuff here
+  Vec2 point_zero = Vec2(-200, -250);
+  Vec2 point_one = Vec2(200, 50);
+  Vec2 point_two = Vec2(20, 250);
   Color line_color = Color(0, 0, 0, 255);
-  draw_line(&canvas, point_zero, point_one, line_color);
-  point_zero = Vec2(-200, -100);
-  point_one = Vec2(240, 120);
-  draw_line(&canvas, point_zero, point_one, line_color);
+  draw_wireframe_triangle(&canvas, point_zero, point_one, point_two,
+                          line_color);
 
   if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
     SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());
