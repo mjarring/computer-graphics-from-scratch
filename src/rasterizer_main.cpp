@@ -1,6 +1,7 @@
 #include <SDL3/SDL.h>
 
 #include <cstdint>
+#include <vector>
 
 #include "canvas.h"
 #include "color.h"
@@ -79,6 +80,65 @@ static void draw_wireframe_triangle(Canvas* canvas, Vec2 point_zero,
   draw_line(canvas, point_two, point_zero, line_color);
 }
 
+//! @brief Draw a filled triangle
+static void draw_filled_triangle(Canvas* canvas, Vec2 point_zero,
+                                 Vec2 point_one, Vec2 point_two,
+                                 Color fill_color) {
+  // for each horizontal line y between the triangle's top and bottom
+
+  // sort points by y values
+  if (point_one.y_ < point_zero.y_) {
+    Vec2::swap(&point_one, &point_zero);
+  }
+  if (point_two.y_ < point_zero.y_) {
+    Vec2::swap(&point_two, &point_zero);
+  }
+  if (point_two.y_ < point_one.y_) {
+    Vec2::swap(&point_two, &point_one);
+  }
+
+  //  compute x_left and x_right for this y
+  std::vector<double> x01 =
+      interpolate(static_cast<int32_t>(point_zero.y_), point_zero.x_,
+                  static_cast<int32_t>(point_one.y_), point_one.x_);
+  std::vector<double> x12 =
+      interpolate(static_cast<int32_t>(point_one.y_), point_one.x_,
+                  static_cast<int32_t>(point_two.y_), point_two.x_);
+  std::vector<double> x02 =
+      interpolate(static_cast<int32_t>(point_zero.y_), point_zero.x_,
+                  static_cast<int32_t>(point_two.y_), point_two.x_);
+  // Remove repeated value between x01 and x12
+  x01.pop_back();
+  // Concatenate x01 and x02 in x012
+  std::vector<double> x012;
+  x012.reserve(x01.size() + x12.size());
+  x012.insert(x012.end(), x01.begin(), x01.end());
+  x012.insert(x012.end(), x12.begin(), x12.end());
+  // determine which is x_left and which is x_right
+  const std::vector<double>* x_left = nullptr;
+  const std::vector<double>* x_right = nullptr;
+  size_t middle = x012.size() / 2;
+  if (x02[middle] < x012[middle]) {
+    x_left = &x02;
+    x_right = &x012;
+  } else {
+    x_left = &x012;
+    x_right = &x02;
+  }
+
+  // draw each horizontal segment
+  for (int32_t y = static_cast<int32_t>(point_zero.y_); y <= point_two.y_;
+       ++y) {
+    for (int32_t x = static_cast<int32_t>((*x_left)[static_cast<size_t>(
+             y - static_cast<int32_t>(point_zero.y_))]);
+         x <= (*x_right)[static_cast<size_t>(
+                  y - static_cast<int32_t>(point_zero.y_))];
+         ++x) {
+      canvas->put_pixel(x, y, fill_color);
+    }
+  }
+}
+
 int main(void) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     SDL_Log("SDL_Init failed: %s", SDL_GetError());
@@ -120,6 +180,8 @@ int main(void) {
   Color line_color = Color(0, 0, 0, 255);
   draw_wireframe_triangle(&canvas, point_zero, point_one, point_two,
                           line_color);
+  Color fill_color = Color(0, 255, 0, 255);
+  draw_filled_triangle(&canvas, point_zero, point_one, point_two, fill_color);
 
   if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
     SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());
