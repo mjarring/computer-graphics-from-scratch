@@ -6,6 +6,8 @@
 
 #include "canvas.h"
 #include "color.h"
+#include "object.h"
+#include "scene.h"
 #include "vector.h"
 
 constexpr int SCREEN_WIDTH = 600;
@@ -243,12 +245,6 @@ static void draw_shaded_triangle(Canvas* canvas, ShadedPoint point_zero,
   }
 }
 
-struct Scene {
-  double viewport_width_;
-  double viewport_height_;
-  double viewport_distance_;
-};
-
 //! Convert viewport coordinates to canvas coordinates
 //! @param x The x coordinate of the viewport in scene space
 //! @param y The y coordinate of the viewport in scene space
@@ -266,6 +262,41 @@ static Vec2 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
   return viewport_to_canvas(vertex.x_ * scene->viewport_distance_ / vertex.z_,
                             vertex.y_ * scene->viewport_distance_ / vertex.z_,
                             canvas, scene);
+}
+
+//! @brief Render a triangle
+//! @param triangle The triangle to render as vertices in world space
+//! @param projected A list of vertices of the triangle projected to the
+//! viewport
+static void render_triangle(Canvas* canvas, Triangle triangle,
+                            std::vector<Vec2> projected) {
+  draw_wireframe_triangle(canvas, projected[triangle.a_],
+                          projected[triangle.b_], projected[triangle.c_],
+                          triangle.color_);
+}
+
+//! @brief Render an instance of an object in a scene
+//! @param scene The scene containing the instance
+//! @param instance The instance to render
+static void render_instance(Scene* scene, Canvas* canvas,
+                            const Instance instance) {
+  std::vector<Vec2> projected;
+  const Model& model = *instance.model_;
+  for (const Vec3& v : model.vertices_) {
+    Vec3 v_prime = v + instance.position_;
+    projected.push_back(project_vertex(v_prime, canvas, scene));
+  }
+  for (const Triangle& t : model.triangles_) {
+    render_triangle(canvas, t, projected);
+  }
+}
+
+//! @brief Render a scene
+//! @param scene The scene to render
+static void render_scene(Scene* scene, Canvas* canvas) {
+  for (const Instance& i : scene->instances_) {
+    render_instance(scene, canvas, i);
+  }
 }
 
 int main(void) {
@@ -309,47 +340,33 @@ int main(void) {
   scene.viewport_height_ = 1;
   scene.viewport_width_ = 1;
 
-  // The four "front" vertices
-  Vec3 vAf = Vec3(-2, -0.5, 5);
-  Vec3 vBf = Vec3(-2, 0.5, 5);
-  Vec3 vCf = Vec3(-1, 0.5, 5);
-  Vec3 vDf = Vec3(-1, -0.5, 5);
+  // A cube model
+  Model cube{};
+  cube.vertices_.push_back(Vec3(1, 1, 1));
+  cube.vertices_.push_back(Vec3(-1, 1, 1));
+  cube.vertices_.push_back(Vec3(-1, -1, 1));
+  cube.vertices_.push_back(Vec3(1, -1, 1));
+  cube.vertices_.push_back(Vec3(1, 1, -1));
+  cube.vertices_.push_back(Vec3(-1, 1, -1));
+  cube.vertices_.push_back(Vec3(-1, -1, -1));
+  cube.vertices_.push_back(Vec3(1, -1, -1));
+  cube.triangles_.push_back(Triangle(0, 1, 2, Color::Red()));
+  cube.triangles_.push_back(Triangle(0, 2, 3, Color::Red()));
+  cube.triangles_.push_back(Triangle(4, 0, 3, Color::Green()));
+  cube.triangles_.push_back(Triangle(4, 3, 7, Color::Green()));
+  cube.triangles_.push_back(Triangle(5, 4, 7, Color::Blue()));
+  cube.triangles_.push_back(Triangle(5, 7, 6, Color::Blue()));
+  cube.triangles_.push_back(Triangle(1, 5, 6, Color::Yellow()));
+  cube.triangles_.push_back(Triangle(1, 6, 2, Color::Yellow()));
+  cube.triangles_.push_back(Triangle(4, 5, 1, Color::Magenta()));
+  cube.triangles_.push_back(Triangle(4, 1, 0, Color::Magenta()));
+  cube.triangles_.push_back(Triangle(2, 6, 7, Color::Cyan()));
+  cube.triangles_.push_back(Triangle(2, 7, 3, Color::Cyan()));
 
-  // The four "back" vertices
-  Vec3 vAb = Vec3(-2, -0.5, 6);
-  Vec3 vBb = Vec3(-2, 0.5, 6);
-  Vec3 vCb = Vec3(-1, 0.5, 6);
-  Vec3 vDb = Vec3(-1, -0.5, 6);
+  scene.instances_.push_back(Instance(&cube, Vec3(-1.5, 0, 7)));
+  scene.instances_.push_back(Instance(&cube, Vec3(1.25, 2, 7.5)));
 
-  // The front face
-  draw_line(&canvas, project_vertex(vAf, &canvas, &scene),
-            project_vertex(vBf, &canvas, &scene), Color::Blue());
-  draw_line(&canvas, project_vertex(vBf, &canvas, &scene),
-            project_vertex(vCf, &canvas, &scene), Color::Blue());
-  draw_line(&canvas, project_vertex(vCf, &canvas, &scene),
-            project_vertex(vDf, &canvas, &scene), Color::Blue());
-  draw_line(&canvas, project_vertex(vDf, &canvas, &scene),
-            project_vertex(vAf, &canvas, &scene), Color::Blue());
-
-  // The back face
-  draw_line(&canvas, project_vertex(vAb, &canvas, &scene),
-            project_vertex(vBb, &canvas, &scene), Color::Red());
-  draw_line(&canvas, project_vertex(vBb, &canvas, &scene),
-            project_vertex(vCb, &canvas, &scene), Color::Red());
-  draw_line(&canvas, project_vertex(vCb, &canvas, &scene),
-            project_vertex(vDb, &canvas, &scene), Color::Red());
-  draw_line(&canvas, project_vertex(vDb, &canvas, &scene),
-            project_vertex(vAb, &canvas, &scene), Color::Red());
-
-  // The front to back edges
-  draw_line(&canvas, project_vertex(vAf, &canvas, &scene),
-            project_vertex(vAb, &canvas, &scene), Color::Green());
-  draw_line(&canvas, project_vertex(vBf, &canvas, &scene),
-            project_vertex(vBb, &canvas, &scene), Color::Green());
-  draw_line(&canvas, project_vertex(vCf, &canvas, &scene),
-            project_vertex(vCb, &canvas, &scene), Color::Green());
-  draw_line(&canvas, project_vertex(vDf, &canvas, &scene),
-            project_vertex(vDb, &canvas, &scene), Color::Green());
+  render_scene(&scene, &canvas);
 
   if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
     SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());
