@@ -11,5 +11,5 @@ struct Scene {
   //! @brief The distance between camera and viewport plane in scene units
   double viewport_distance_;
   //! @brief Instances of objects in the scene
-  std::vector<Instance> instances_;
+  std::vector<ObjectInstance> instances_;
 };

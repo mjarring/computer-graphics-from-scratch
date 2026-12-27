@@ -25,7 +25,7 @@ struct Triangle {
 };
 
 //! @brief Model describing an object in a scene
-struct Model {
+struct ObjectModel {
   //! @brief The vertices of this model
   std::vector<Vec3> vertices_;
   //! @brief The triangles on the surface of this model
@@ -33,13 +33,13 @@ struct Model {
 };
 
 //! @brief Instance of an object in a scene
-struct Instance {
+struct ObjectInstance {
   //! @brief The model of the object this instance represents
-  Model* model_;
+  ObjectModel* model_;
   //! @brief The position of this instance in the scene
   Vec3 position_;
 
-  Instance(Model* model, Vec3 position) {
+  ObjectInstance(ObjectModel* model, Vec3 position) {
     this->model_ = model;
     this->position_ = position;
   }

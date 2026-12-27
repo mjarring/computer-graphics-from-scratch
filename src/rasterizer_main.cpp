@@ -279,9 +279,9 @@ static void render_triangle(Canvas* canvas, Triangle triangle,
 //! @param scene The scene containing the instance
 //! @param instance The instance to render
 static void render_instance(Scene* scene, Canvas* canvas,
-                            const Instance instance) {
+                            const ObjectInstance instance) {
   std::vector<Vec2> projected;
-  const Model& model = *instance.model_;
+  const ObjectModel& model = *instance.model_;
   for (const Vec3& v : model.vertices_) {
     Vec3 v_prime = v + instance.position_;
     projected.push_back(project_vertex(v_prime, canvas, scene));
@@ -294,7 +294,7 @@ static void render_instance(Scene* scene, Canvas* canvas,
 //! @brief Render a scene
 //! @param scene The scene to render
 static void render_scene(Scene* scene, Canvas* canvas) {
-  for (const Instance& i : scene->instances_) {
+  for (const ObjectInstance& i : scene->instances_) {
     render_instance(scene, canvas, i);
   }
 }
@@ -341,7 +341,7 @@ int main(void) {
   scene.viewport_width_ = 1;
 
   // A cube model
-  Model cube{};
+  ObjectModel cube{};
   cube.vertices_.push_back(Vec3(1, 1, 1));
   cube.vertices_.push_back(Vec3(-1, 1, 1));
   cube.vertices_.push_back(Vec3(-1, -1, 1));
@@ -363,8 +363,8 @@ int main(void) {
   cube.triangles_.push_back(Triangle(2, 6, 7, Color::Cyan()));
   cube.triangles_.push_back(Triangle(2, 7, 3, Color::Cyan()));
 
-  scene.instances_.push_back(Instance(&cube, Vec3(-1.5, 0, 7)));
-  scene.instances_.push_back(Instance(&cube, Vec3(1.25, 2, 7.5)));
+  scene.instances_.push_back(ObjectInstance(&cube, Vec3(-1.5, 0, 7)));
+  scene.instances_.push_back(ObjectInstance(&cube, Vec3(1.25, 2, 7.5)));
 
   render_scene(&scene, &canvas);
 
