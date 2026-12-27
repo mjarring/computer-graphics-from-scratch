@@ -1,5 +1,6 @@
 #include <SDL3/SDL.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -139,6 +140,114 @@ static void draw_filled_triangle(Canvas* canvas, Vec2 point_zero,
   }
 }
 
+struct ShadedPoint {
+  Vec2 position;
+  double intensity;
+
+  ShadedPoint() {
+    this->position = Vec2();
+    this->intensity = 0.0;
+  }
+
+  static void swap(ShadedPoint* one, ShadedPoint* two) {
+    ShadedPoint temp = *one;
+    *one = *two;
+    *two = temp;
+  }
+};
+
+//! @brief Draw a shaded triangle
+static void draw_shaded_triangle(Canvas* canvas, ShadedPoint point_zero,
+                                 ShadedPoint point_one, ShadedPoint point_two,
+                                 Color fill_color) {
+  // for each horizontal line y between the triangle's top and bottom
+
+  // sort points by y values
+  if (point_one.position.y_ < point_zero.position.y_) {
+    ShadedPoint::swap(&point_one, &point_zero);
+  }
+  if (point_two.position.y_ < point_zero.position.y_) {
+    ShadedPoint::swap(&point_two, &point_zero);
+  }
+  if (point_two.position.y_ < point_one.position.y_) {
+    ShadedPoint::swap(&point_two, &point_one);
+  }
+
+  // Compute the x coordinates and h values of the triangle edges
+  std::vector<double> x01 = interpolate(
+      static_cast<int32_t>(point_zero.position.y_), point_zero.position.x_,
+      static_cast<int32_t>(point_one.position.y_), point_one.position.x_);
+  std::vector<double> h01 = interpolate(
+      static_cast<int32_t>(point_zero.position.y_), point_zero.intensity,
+      static_cast<int32_t>(point_one.position.y_), point_one.intensity);
+
+  std::vector<double> x12 = interpolate(
+      static_cast<int32_t>(point_one.position.y_), point_one.position.x_,
+      static_cast<int32_t>(point_two.position.y_), point_two.position.x_);
+  std::vector<double> h12 = interpolate(
+      static_cast<int32_t>(point_one.position.y_), point_one.intensity,
+      static_cast<int32_t>(point_two.position.y_), point_two.intensity);
+
+  std::vector<double> x02 = interpolate(
+      static_cast<int32_t>(point_zero.position.y_), point_zero.position.x_,
+      static_cast<int32_t>(point_two.position.y_), point_two.position.x_);
+  std::vector<double> h02 = interpolate(
+      static_cast<int32_t>(point_zero.position.y_), point_zero.intensity,
+      static_cast<int32_t>(point_two.position.y_), point_two.intensity);
+
+  // Concatenate the short sides
+  // Remove repeated value between x01 and x12
+  x01.pop_back();
+  // Concatenate x01 and x02 in x012
+  std::vector<double> x012;
+  x012.reserve(x01.size() + x12.size());
+  x012.insert(x012.end(), x01.begin(), x01.end());
+  x012.insert(x012.end(), x12.begin(), x12.end());
+
+  h01.pop_back();
+  std::vector<double> h012;
+  h012.reserve(h01.size() + h12.size());
+  h012.insert(h012.end(), h01.begin(), h01.end());
+  h012.insert(h012.end(), h12.begin(), h12.end());
+
+  // determine which is left and which is right
+  const std::vector<double>* x_left = nullptr;
+  const std::vector<double>* x_right = nullptr;
+  const std::vector<double>* h_left = nullptr;
+  const std::vector<double>* h_right = nullptr;
+  size_t middle = x012.size() / 2;
+  if (x02[middle] < x012[middle]) {
+    x_left = &x02;
+    h_left = &h02;
+
+    x_right = &x012;
+    h_right = &h012;
+  } else {
+    x_left = &x012;
+    h_left = &h012;
+
+    x_right = &x02;
+    h_right = &h02;
+  }
+
+  // draw each horizontal segment
+  for (int32_t y = static_cast<int32_t>(point_zero.position.y_);
+       y <= point_two.position.y_; ++y) {
+    int32_t x_l = static_cast<int32_t>((*x_left)[static_cast<size_t>(
+        y - static_cast<int32_t>(point_zero.position.y_))]);
+    int32_t x_r = static_cast<int32_t>((*x_right)[static_cast<size_t>(
+        y - static_cast<int32_t>(point_zero.position.y_))]);
+
+    std::vector<double> h_segment = interpolate(
+        x_l, (*h_left)[static_cast<size_t>(y - point_zero.position.y_)], x_r,
+        (*h_right)[static_cast<size_t>(y - point_zero.position.y_)]);
+    for (int32_t x = x_l; x <= x_r; ++x) {
+      Color shaded_color = fill_color * h_segment[static_cast<size_t>(x - x_l)];
+      canvas->put_pixel(x, y, shaded_color);
+    }
+  }
+}
+
 int main(void) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     SDL_Log("SDL_Init failed: %s", SDL_GetError());
@@ -178,10 +287,24 @@ int main(void) {
   Vec2 point_one = Vec2(200, 50);
   Vec2 point_two = Vec2(20, 250);
   Color line_color = Color(0, 0, 0, 255);
-  draw_wireframe_triangle(&canvas, point_zero, point_one, point_two,
-                          line_color);
   Color fill_color = Color(0, 255, 0, 255);
   draw_filled_triangle(&canvas, point_zero, point_one, point_two, fill_color);
+  draw_wireframe_triangle(&canvas, point_zero, point_one, point_two,
+                          line_color);
+
+  ShadedPoint point_zero_shaded;
+  point_zero_shaded.position = point_zero;
+  point_zero_shaded.intensity = 0.25;
+
+  ShadedPoint point_one_shaded;
+  point_one_shaded.position = point_one;
+  point_one_shaded.intensity = 0.0;
+
+  ShadedPoint point_two_shaded;
+  point_two_shaded.position = point_two;
+  point_two_shaded.intensity = 1.0;
+  draw_shaded_triangle(&canvas, point_zero_shaded, point_one_shaded,
+                       point_two_shaded, fill_color);
 
   if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
     SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());
