@@ -141,13 +141,8 @@ static void draw_filled_triangle(Canvas* canvas, Vec2 point_zero,
 }
 
 struct ShadedPoint {
-  Vec2 position;
-  double intensity;
-
-  ShadedPoint() {
-    this->position = Vec2();
-    this->intensity = 0.0;
-  }
+  Vec2 position_;
+  double intensity_;
 
   static void swap(ShadedPoint* one, ShadedPoint* two) {
     ShadedPoint temp = *one;
@@ -163,37 +158,37 @@ static void draw_shaded_triangle(Canvas* canvas, ShadedPoint point_zero,
   // for each horizontal line y between the triangle's top and bottom
 
   // sort points by y values
-  if (point_one.position.y_ < point_zero.position.y_) {
+  if (point_one.position_.y_ < point_zero.position_.y_) {
     ShadedPoint::swap(&point_one, &point_zero);
   }
-  if (point_two.position.y_ < point_zero.position.y_) {
+  if (point_two.position_.y_ < point_zero.position_.y_) {
     ShadedPoint::swap(&point_two, &point_zero);
   }
-  if (point_two.position.y_ < point_one.position.y_) {
+  if (point_two.position_.y_ < point_one.position_.y_) {
     ShadedPoint::swap(&point_two, &point_one);
   }
 
   // Compute the x coordinates and h values of the triangle edges
   std::vector<double> x01 = interpolate(
-      static_cast<int32_t>(point_zero.position.y_), point_zero.position.x_,
-      static_cast<int32_t>(point_one.position.y_), point_one.position.x_);
+      static_cast<int32_t>(point_zero.position_.y_), point_zero.position_.x_,
+      static_cast<int32_t>(point_one.position_.y_), point_one.position_.x_);
   std::vector<double> h01 = interpolate(
-      static_cast<int32_t>(point_zero.position.y_), point_zero.intensity,
-      static_cast<int32_t>(point_one.position.y_), point_one.intensity);
+      static_cast<int32_t>(point_zero.position_.y_), point_zero.intensity_,
+      static_cast<int32_t>(point_one.position_.y_), point_one.intensity_);
 
   std::vector<double> x12 = interpolate(
-      static_cast<int32_t>(point_one.position.y_), point_one.position.x_,
-      static_cast<int32_t>(point_two.position.y_), point_two.position.x_);
+      static_cast<int32_t>(point_one.position_.y_), point_one.position_.x_,
+      static_cast<int32_t>(point_two.position_.y_), point_two.position_.x_);
   std::vector<double> h12 = interpolate(
-      static_cast<int32_t>(point_one.position.y_), point_one.intensity,
-      static_cast<int32_t>(point_two.position.y_), point_two.intensity);
+      static_cast<int32_t>(point_one.position_.y_), point_one.intensity_,
+      static_cast<int32_t>(point_two.position_.y_), point_two.intensity_);
 
   std::vector<double> x02 = interpolate(
-      static_cast<int32_t>(point_zero.position.y_), point_zero.position.x_,
-      static_cast<int32_t>(point_two.position.y_), point_two.position.x_);
+      static_cast<int32_t>(point_zero.position_.y_), point_zero.position_.x_,
+      static_cast<int32_t>(point_two.position_.y_), point_two.position_.x_);
   std::vector<double> h02 = interpolate(
-      static_cast<int32_t>(point_zero.position.y_), point_zero.intensity,
-      static_cast<int32_t>(point_two.position.y_), point_two.intensity);
+      static_cast<int32_t>(point_zero.position_.y_), point_zero.intensity_,
+      static_cast<int32_t>(point_two.position_.y_), point_two.intensity_);
 
   // Concatenate the short sides
   // Remove repeated value between x01 and x12
@@ -231,16 +226,16 @@ static void draw_shaded_triangle(Canvas* canvas, ShadedPoint point_zero,
   }
 
   // draw each horizontal segment
-  for (int32_t y = static_cast<int32_t>(point_zero.position.y_);
-       y <= point_two.position.y_; ++y) {
+  for (int32_t y = static_cast<int32_t>(point_zero.position_.y_);
+       y <= point_two.position_.y_; ++y) {
     int32_t x_l = static_cast<int32_t>((*x_left)[static_cast<size_t>(
-        y - static_cast<int32_t>(point_zero.position.y_))]);
+        y - static_cast<int32_t>(point_zero.position_.y_))]);
     int32_t x_r = static_cast<int32_t>((*x_right)[static_cast<size_t>(
-        y - static_cast<int32_t>(point_zero.position.y_))]);
+        y - static_cast<int32_t>(point_zero.position_.y_))]);
 
     std::vector<double> h_segment = interpolate(
-        x_l, (*h_left)[static_cast<size_t>(y - point_zero.position.y_)], x_r,
-        (*h_right)[static_cast<size_t>(y - point_zero.position.y_)]);
+        x_l, (*h_left)[static_cast<size_t>(y - point_zero.position_.y_)], x_r,
+        (*h_right)[static_cast<size_t>(y - point_zero.position_.y_)]);
     for (int32_t x = x_l; x <= x_r; ++x) {
       Color shaded_color = fill_color * h_segment[static_cast<size_t>(x - x_l)];
       canvas->put_pixel(x, y, shaded_color);
