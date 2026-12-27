@@ -248,6 +248,31 @@ static void draw_shaded_triangle(Canvas* canvas, ShadedPoint point_zero,
   }
 }
 
+struct Scene {
+  double viewport_width;
+  double viewport_height;
+  double viewport_distance;
+};
+
+//! Convert viewport coordinates to canvas coordinates
+//! @param x The x coordinate of the viewport in scene space
+//! @param y The y coordinate of the viewport in scene space
+//! @return Vec2 containing the canvas coordinate
+static Vec2 viewport_to_canvas(double x, double y, Canvas* canvas,
+                               Scene* scene) {
+  return Vec2(x * canvas->width_ / scene->viewport_width,
+              y * canvas->height_ / scene->viewport_height);
+}
+
+//! Project a Vec3 vertex to a Vec2 point on the canvas
+//! @param vertex The vertex to project
+//! @return Vec2 containing the canvas coordinate
+static Vec2 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
+  return viewport_to_canvas(vertex.x_ * scene->viewport_distance / vertex.z_,
+                            vertex.y_ * scene->viewport_distance / vertex.z_,
+                            canvas, scene);
+}
+
 int main(void) {
   if (!SDL_Init(SDL_INIT_VIDEO)) {
     SDL_Log("SDL_Init failed: %s", SDL_GetError());
@@ -283,28 +308,53 @@ int main(void) {
   }
 
   // Draw stuff here
-  Vec2 point_zero = Vec2(-200, -250);
-  Vec2 point_one = Vec2(200, 50);
-  Vec2 point_two = Vec2(20, 250);
-  Color line_color = Color(0, 0, 0, 255);
-  Color fill_color = Color(0, 255, 0, 255);
-  draw_filled_triangle(&canvas, point_zero, point_one, point_two, fill_color);
-  draw_wireframe_triangle(&canvas, point_zero, point_one, point_two,
-                          line_color);
+  // Create the scene
+  Scene scene = {};
+  scene.viewport_distance = 1;
+  scene.viewport_height = 1;
+  scene.viewport_width = 1;
 
-  ShadedPoint point_zero_shaded;
-  point_zero_shaded.position = point_zero;
-  point_zero_shaded.intensity = 0.25;
+  // The four "front" vertices
+  Vec3 vAf = Vec3(-2, -0.5, 5);
+  Vec3 vBf = Vec3(-2, 0.5, 5);
+  Vec3 vCf = Vec3(-1, 0.5, 5);
+  Vec3 vDf = Vec3(-1, -0.5, 5);
 
-  ShadedPoint point_one_shaded;
-  point_one_shaded.position = point_one;
-  point_one_shaded.intensity = 0.0;
+  // The four "back" vertices
+  Vec3 vAb = Vec3(-2, -0.5, 6);
+  Vec3 vBb = Vec3(-2, 0.5, 6);
+  Vec3 vCb = Vec3(-1, 0.5, 6);
+  Vec3 vDb = Vec3(-1, -0.5, 6);
 
-  ShadedPoint point_two_shaded;
-  point_two_shaded.position = point_two;
-  point_two_shaded.intensity = 1.0;
-  draw_shaded_triangle(&canvas, point_zero_shaded, point_one_shaded,
-                       point_two_shaded, fill_color);
+  // The front face
+  draw_line(&canvas, project_vertex(vAf, &canvas, &scene),
+            project_vertex(vBf, &canvas, &scene), Color::Blue());
+  draw_line(&canvas, project_vertex(vBf, &canvas, &scene),
+            project_vertex(vCf, &canvas, &scene), Color::Blue());
+  draw_line(&canvas, project_vertex(vCf, &canvas, &scene),
+            project_vertex(vDf, &canvas, &scene), Color::Blue());
+  draw_line(&canvas, project_vertex(vDf, &canvas, &scene),
+            project_vertex(vAf, &canvas, &scene), Color::Blue());
+
+  // The back face
+  draw_line(&canvas, project_vertex(vAb, &canvas, &scene),
+            project_vertex(vBb, &canvas, &scene), Color::Red());
+  draw_line(&canvas, project_vertex(vBb, &canvas, &scene),
+            project_vertex(vCb, &canvas, &scene), Color::Red());
+  draw_line(&canvas, project_vertex(vCb, &canvas, &scene),
+            project_vertex(vDb, &canvas, &scene), Color::Red());
+  draw_line(&canvas, project_vertex(vDb, &canvas, &scene),
+            project_vertex(vAb, &canvas, &scene), Color::Red());
+
+  // The front to back edges
+  draw_line(&canvas, project_vertex(vAf, &canvas, &scene),
+            project_vertex(vAb, &canvas, &scene), Color::Green());
+  draw_line(&canvas, project_vertex(vBf, &canvas, &scene),
+            project_vertex(vBb, &canvas, &scene), Color::Green());
+  draw_line(&canvas, project_vertex(vCf, &canvas, &scene),
+            project_vertex(vCb, &canvas, &scene), Color::Green());
+  draw_line(&canvas, project_vertex(vDf, &canvas, &scene),
+            project_vertex(vDb, &canvas, &scene), Color::Green());
 
   if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
     SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());
