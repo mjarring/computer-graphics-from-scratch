@@ -244,9 +244,9 @@ static void draw_shaded_triangle(Canvas* canvas, ShadedPoint point_zero,
 }
 
 struct Scene {
-  double viewport_width;
-  double viewport_height;
-  double viewport_distance;
+  double viewport_width_;
+  double viewport_height_;
+  double viewport_distance_;
 };
 
 //! Convert viewport coordinates to canvas coordinates
@@ -255,16 +255,16 @@ struct Scene {
 //! @return Vec2 containing the canvas coordinate
 static Vec2 viewport_to_canvas(double x, double y, Canvas* canvas,
                                Scene* scene) {
-  return Vec2(x * canvas->width_ / scene->viewport_width,
-              y * canvas->height_ / scene->viewport_height);
+  return Vec2(x * canvas->width_ / scene->viewport_width_,
+              y * canvas->height_ / scene->viewport_height_);
 }
 
 //! Project a Vec3 vertex to a Vec2 point on the canvas
 //! @param vertex The vertex to project
 //! @return Vec2 containing the canvas coordinate
 static Vec2 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
-  return viewport_to_canvas(vertex.x_ * scene->viewport_distance / vertex.z_,
-                            vertex.y_ * scene->viewport_distance / vertex.z_,
+  return viewport_to_canvas(vertex.x_ * scene->viewport_distance_ / vertex.z_,
+                            vertex.y_ * scene->viewport_distance_ / vertex.z_,
                             canvas, scene);
 }
 
@@ -305,9 +305,9 @@ int main(void) {
   // Draw stuff here
   // Create the scene
   Scene scene = {};
-  scene.viewport_distance = 1;
-  scene.viewport_height = 1;
-  scene.viewport_width = 1;
+  scene.viewport_distance_ = 1;
+  scene.viewport_height_ = 1;
+  scene.viewport_width_ = 1;
 
   // The four "front" vertices
   Vec3 vAf = Vec3(-2, -0.5, 5);
