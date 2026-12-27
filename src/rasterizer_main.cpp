@@ -275,6 +275,14 @@ static void render_triangle(Canvas* canvas, Triangle triangle,
                           triangle.color_);
 }
 
+//! @brief Apply a transform to a vertex in an object
+static Vec3 apply_transform(Vec3 vertex, ObjectTransform transform) {
+  Vec3 scaled = vertex * transform.scale_;
+  Vec3 rotated = transform.rotation_.multiply(scaled);
+  Vec3 translated = rotated + transform.translation_;
+  return translated;
+}
+
 //! @brief Render an instance of an object in a scene
 //! @param scene The scene containing the instance
 //! @param instance The instance to render
@@ -283,7 +291,7 @@ static void render_instance(Scene* scene, Canvas* canvas,
   std::vector<Vec2> projected;
   const ObjectModel& model = *instance.model_;
   for (const Vec3& v : model.vertices_) {
-    Vec3 v_prime = v + instance.position_;
+    Vec3 v_prime = apply_transform(v, instance.transform_);
     projected.push_back(project_vertex(v_prime, canvas, scene));
   }
   for (const Triangle& t : model.triangles_) {
@@ -363,8 +371,12 @@ int main(void) {
   cube.triangles_.push_back(Triangle(2, 6, 7, Color::Cyan()));
   cube.triangles_.push_back(Triangle(2, 7, 3, Color::Cyan()));
 
-  scene.instances_.push_back(ObjectInstance(&cube, Vec3(-1.5, 0, 7)));
-  scene.instances_.push_back(ObjectInstance(&cube, Vec3(1.25, 2, 7.5)));
+  // Create instances of objects
+  ObjectTransform transform = ObjectTransform();
+  transform.translation_ = Vec3(-1.5, 0, 7);
+  scene.instances_.push_back(ObjectInstance(&cube, transform));
+  transform.translation_ = Vec3(1.25, 2, 7.5);
+  scene.instances_.push_back(ObjectInstance(&cube, transform));
 
   render_scene(&scene, &canvas);
 
