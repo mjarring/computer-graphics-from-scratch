@@ -16,6 +16,12 @@ no_padding_args = cpp.get_supported_arguments([
 ])
 add_project_arguments(no_padding_args, language : 'cpp')
 
+# Disable unused function warnings
+no_unused_function = cpp.get_supported_arguments([
+  '-Wno-unused-function'
+])
+add_project_arguments(no_unused_function, language: 'cpp')
+
 # Dependencies
 sdl3 = dependency('sdl3')
 
