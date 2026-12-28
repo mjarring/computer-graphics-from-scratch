@@ -105,6 +105,10 @@ struct Vec3 {
   double length() const { return std::sqrt(x_ * x_ + y_ * y_ + z_ * z_); }
 
   double lengthSquared() const { return x_ * x_ + y_ * y_ + z_ * z_; }
+
+  static double dot(const Vec3& a, const Vec3& b) {
+    return a.x_ * b.x_ + a.y_ * b.y_ + a.z_ * b.z_;
+  }
 };
 
 //! @brief A vector with 4 components
@@ -113,4 +117,9 @@ struct Vec4 {
   double y_;
   double z_;
   double w_;
+
+  //! @brief Calculate dot product of two vectors
+  static double dot(const Vec4& a, const Vec4& b) {
+    return a.x_ * b.x_ + a.y_ * b.y_ + a.z_ * b.z_ + a.w_ * b.w_;
+  }
 };

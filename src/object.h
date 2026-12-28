@@ -33,32 +33,25 @@ struct ObjectModel {
   std::vector<Triangle> triangles_;
 };
 
-//! @brief A transform that can be applied to an ObjectInstance
-struct ObjectTransform {
-  //! @brief Scale the object by this amount
-  double scale_;
-  //! @brief Rotate the object using a rotation matrix
-  Mat3x3 rotation_;
-  //! @brief Translate the object by applying a vector
-  Vec3 translation_;
-
-  //! @brief Default transform does not scale, rotate, or translate
-  ObjectTransform() {
-    this->scale_ = 1.0;
-    this->rotation_ = Mat3x3::identity();
-    this->translation_ = Vec3();
-  }
-};
-
 //! @brief Instance of an object in a scene
 struct ObjectInstance {
   //! @brief The model of the object this instance represents
-  ObjectModel* model_;
-  //! @brief Transform applied to this instance
-  ObjectTransform transform_;
+  ObjectModel* model_ = nullptr;
+  //! @brief Scale the object by this amount
+  double scale_ = 1.0;
+  //! @brief Orientation of the object as a homogeneous rotation matrix
+  Mat4x4 orientation_ = Mat4x4::identity();
+  //! @brief Position of the object as a Vec3 of Cartesian coordinates in world
+  //! space
+  Vec3 position_ = {};
 
-  ObjectInstance(ObjectModel* model, ObjectTransform transform) {
-    this->model_ = model;
-    this->transform_ = transform;
+  ObjectInstance(ObjectModel* model) { this->model_ = model; }
+
+  //! @brief Transformation matrix representing all transformations for this
+  //! instance
+  Mat4x4 transform() const {
+    const Mat4x4 scale = Mat4x4::create_scale_matrix(scale_);
+    const Mat4x4 translate = Mat4x4::create_translation_matrix(position_);
+    return Mat4x4::multiply(translate, Mat4x4::multiply(orientation_, scale));
   }
 };

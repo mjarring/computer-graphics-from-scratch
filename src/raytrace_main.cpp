@@ -43,17 +43,13 @@ struct ClosestIntersectionResult {
   Sphere* closest_sphere;
 };
 
-static double dot(const Vec3& a, const Vec3& b) {
-  return a.x_ * b.x_ + a.y_ * b.y_ + a.z_ * b.z_;
-}
-
 static Color background_color() { return Color(0, 0, 0, 255); }
 
 //! Compute a reflected ray with respect to normal vector
 //! @param ray_vector the ray to reflect
 //! @param normal_vector the normal to reflect ray_vector with respect to
 static Vec3 reflect_ray(Vec3 ray_vector, Vec3 normal_vector) {
-  return 2 * normal_vector * dot(normal_vector, ray_vector) - ray_vector;
+  return 2 * normal_vector * Vec3::dot(normal_vector, ray_vector) - ray_vector;
 }
 
 //! Solve the quadratic equation to find where this ray intersects the sphere
@@ -64,9 +60,9 @@ static QuadraticResult intersect_ray_sphere(Vec3 camera_origin, Vec3 ray,
   double r = sphere->radius_;
   Vec3 co = camera_origin - sphere->center_;
 
-  double a = dot(ray, ray);
-  double b = 2 * dot(co, ray);
-  double c = dot(co, co) - r * r;
+  double a = Vec3::dot(ray, ray);
+  double b = 2 * Vec3::dot(co, ray);
+  double c = Vec3::dot(co, co) - r * r;
 
   double discriminant = b * b - 4 * a * c;
   if (discriminant < 0) {
@@ -156,7 +152,7 @@ static double compute_lighting(Vec3 point, Vec3 normal, Vec3 view,
       }
 
       // Diffuse
-      double n_dot_l = dot(normal, light_vector);
+      double n_dot_l = Vec3::dot(normal, light_vector);
       if (n_dot_l > 0) {
         intensity += light.intensity_ * n_dot_l /
                      (normal.length() * light_vector.length());
@@ -165,7 +161,7 @@ static double compute_lighting(Vec3 point, Vec3 normal, Vec3 view,
       // Specular
       if (specular != -1) {
         Vec3 reflection = reflect_ray(light_vector, normal);
-        double r_dot_v = dot(reflection, view);
+        double r_dot_v = Vec3::dot(reflection, view);
         if (r_dot_v > 0) {
           intensity += light.intensity_ *
                        std::pow(r_dot_v / (reflection.length() * view.length()),
@@ -231,8 +227,12 @@ static void paint_canvas(Scene* scene, Canvas* canvas) {
   int32_t height = static_cast<int32_t>(canvas->height_);
   for (int32_t x = (-1 * width) / 2; x < (width / 2); ++x) {
     for (int32_t y = (-1 * height) / 2; y < (height / 2); ++y) {
-      Vec3 ray = scene->camera.orientation_.multiply(
-          canvas_to_viewport(x, y, scene, canvas));
+      Vec3 w_canvas_to_viewport = canvas_to_viewport(x, y, scene, canvas);
+      Vec4 h_canvas_to_viewport = {w_canvas_to_viewport.x_,
+                                   w_canvas_to_viewport.y_,
+                                   w_canvas_to_viewport.z_, 1};
+      Vec4 h_ray = scene->camera.orientation_.multiply(h_canvas_to_viewport);
+      Vec3 ray = {h_ray.x_, h_ray.y_, h_ray.z_};
       double t_min = 1.0;
       double t_max = std::numeric_limits<double>::infinity();
       uint8_t recursion_depth = 3;
@@ -264,10 +264,8 @@ int main(void) {
 
   // Initialize structs for rendering
   Scene scene = {};
-  scene.camera = Camera(
-      Vec3(3, 0, 1),
-      Mat3x3(Vec3(std::sqrt(2.0) / 2, 0, -std::sqrt(2.0) / 2), Vec3(0, 1, 0),
-             Vec3(std::sqrt(2.0) / 2, 0, std::sqrt(2.0) / 2)));
+  scene.camera.position_ = {3, 0, 1};
+  scene.camera.orientation_ = Mat4x4::create_rotation_OY(45);
   scene.viewport_width = 1;
   scene.viewport_height = 1;
   scene.viewport_distance = 1;

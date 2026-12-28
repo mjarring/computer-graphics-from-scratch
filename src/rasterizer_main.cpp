@@ -8,6 +8,7 @@
 #include "color.h"
 #include "object.h"
 #include "scene.h"
+#include "src/matrix.h"
 #include "vector.h"
 
 constexpr int SCREEN_WIDTH = 600;
@@ -83,6 +84,7 @@ static void draw_wireframe_triangle(Canvas* canvas, Vec2 point_zero,
   draw_line(canvas, point_two, point_zero, line_color);
 }
 
+/*
 //! @brief Draw a filled triangle
 static void draw_filled_triangle(Canvas* canvas, Vec2 point_zero,
                                  Vec2 point_one, Vec2 point_two,
@@ -244,6 +246,7 @@ static void draw_shaded_triangle(Canvas* canvas, ShadedPoint point_zero,
     }
   }
 }
+*/
 
 //! Convert viewport coordinates to canvas coordinates
 //! @param x The x coordinate of the viewport in scene space
@@ -255,10 +258,10 @@ static Vec2 viewport_to_canvas(double x, double y, Canvas* canvas,
               y * canvas->height_ / scene->viewport_height_);
 }
 
-//! Project a Vec3 vertex to a Vec2 point on the canvas
+//! Project a Vec4 homogeneous vertex to a Vec2 point on the canvas
 //! @param vertex The vertex to project
 //! @return Vec2 containing the canvas coordinate
-static Vec2 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
+static Vec2 project_vertex(Vec4 vertex, Canvas* canvas, Scene* scene) {
   return viewport_to_canvas(vertex.x_ * scene->viewport_distance_ / vertex.z_,
                             vertex.y_ * scene->viewport_distance_ / vertex.z_,
                             canvas, scene);
@@ -275,23 +278,17 @@ static void render_triangle(Canvas* canvas, Triangle triangle,
                           triangle.color_);
 }
 
-//! @brief Apply a transform to a vertex in an object
-static Vec3 apply_transform(Vec3 vertex, ObjectTransform transform) {
-  Vec3 scaled = vertex * transform.scale_;
-  Vec3 rotated = transform.rotation_.multiply(scaled);
-  Vec3 translated = rotated + transform.translation_;
-  return translated;
-}
-
-//! @brief Render an instance of an object in a scene
-//! @param scene The scene containing the instance
-//! @param instance The instance to render
-static void render_instance(Scene* scene, Canvas* canvas,
-                            const ObjectInstance instance) {
+//! @brief Render a model in the scene using transformation matrix
+//! @param scene The scene containing the model
+//! @param canvas The canvas to draw onto
+//! @param model The model to draw
+//! @param transform The transformation matrix to apply to the model
+static void render_model(Scene* scene, Canvas* canvas, const ObjectModel& model,
+                         const Mat4x4& transform) {
   std::vector<Vec2> projected;
-  const ObjectModel& model = *instance.model_;
   for (const Vec3& v : model.vertices_) {
-    Vec3 v_prime = apply_transform(v, instance.transform_);
+    const Vec4 v_h = {v.x_, v.y_, v.z_, 1};
+    const Vec4 v_prime = transform.multiply(v_h);
     projected.push_back(project_vertex(v_prime, canvas, scene));
   }
   for (const Triangle& t : model.triangles_) {
@@ -303,10 +300,13 @@ static void render_instance(Scene* scene, Canvas* canvas,
 //! @param scene The scene to render
 //! @param canvas The canvas to draw to
 //! @param camera The camera used to view the scene
-static void render_scene(Scene* scene, Canvas* canvas,
-                         [[maybe_unused]] Camera* camera) {
+static void render_scene(Scene* scene, Canvas* canvas, Camera* camera) {
+  Mat4x4 m_camera = Mat4x4::multiply(
+      camera->orientation_.transpose(),
+      Mat4x4::create_translation_matrix(camera->position_ * -1));
   for (const ObjectInstance& i : scene->instances_) {
-    render_instance(scene, canvas, i);
+    Mat4x4 m = Mat4x4::multiply(m_camera, i.transform());
+    render_model(scene, canvas, *i.model_, m);
   }
 }
 
@@ -351,10 +351,9 @@ int main(void) {
   scene.viewport_height_ = 1;
   scene.viewport_width_ = 1;
 
-  // Create the camera
   Camera camera = {};
-  camera.position_ = Vec3(0, 0, 0);
-  camera.orientation_ = Mat3x3::identity();
+  camera.position_ = {5, 0, 0};
+  camera.orientation_ = Mat4x4::create_rotation_OY(30);
 
   // A cube model
   ObjectModel cube{};
@@ -380,11 +379,15 @@ int main(void) {
   cube.triangles_.push_back(Triangle(2, 7, 3, Color::Cyan()));
 
   // Create instances of objects
-  ObjectTransform transform = ObjectTransform();
-  transform.translation_ = Vec3(-1.5, 0, 7);
-  scene.instances_.push_back(ObjectInstance(&cube, transform));
-  transform.translation_ = Vec3(1.25, 2, 7.5);
-  scene.instances_.push_back(ObjectInstance(&cube, transform));
+  ObjectInstance instance = ObjectInstance(&cube);
+  instance.position_ = Vec3(-1.5, 0, 7);
+  instance.orientation_ = Mat4x4::create_rotation_OY(45);
+  instance.scale_ = 1.0;
+  scene.instances_.push_back(instance);
+  instance.position_ = Vec3(1.25, 2, 7.5);
+  instance.orientation_ = Mat4x4::identity();
+  instance.scale_ = 0.5;
+  scene.instances_.push_back(instance);
 
   render_scene(&scene, &canvas, &camera);
 
