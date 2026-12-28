@@ -38,14 +38,14 @@ struct ObjectTransform {
   //! @brief Scale the object by this amount
   double scale_;
   //! @brief Rotate the object using a rotation matrix
-  Mat3 rotation_;
+  Mat3x3 rotation_;
   //! @brief Translate the object by applying a vector
   Vec3 translation_;
 
   //! @brief Default transform does not scale, rotate, or translate
   ObjectTransform() {
     this->scale_ = 1.0;
-    this->rotation_ = Mat3::identity();
+    this->rotation_ = Mat3x3::identity();
     this->translation_ = Vec3();
   }
 };

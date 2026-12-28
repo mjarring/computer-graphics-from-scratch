@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cmath>
+
 //! A vector with 2 components
 struct Vec2 {
   double x_;
@@ -103,4 +105,12 @@ struct Vec3 {
   double length() const { return std::sqrt(x_ * x_ + y_ * y_ + z_ * z_); }
 
   double lengthSquared() const { return x_ * x_ + y_ * y_ + z_ * z_; }
+};
+
+//! @brief A vector with 4 components
+struct Vec4 {
+  double x_;
+  double y_;
+  double z_;
+  double w_;
 };

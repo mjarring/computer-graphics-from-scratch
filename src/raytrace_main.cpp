@@ -266,8 +266,8 @@ int main(void) {
   Scene scene = {};
   scene.camera = Camera(
       Vec3(3, 0, 1),
-      Mat3(Vec3(std::sqrt(2.0) / 2, 0, -std::sqrt(2.0) / 2), Vec3(0, 1, 0),
-           Vec3(std::sqrt(2.0) / 2, 0, std::sqrt(2.0) / 2)));
+      Mat3x3(Vec3(std::sqrt(2.0) / 2, 0, -std::sqrt(2.0) / 2), Vec3(0, 1, 0),
+             Vec3(std::sqrt(2.0) / 2, 0, std::sqrt(2.0) / 2)));
   scene.viewport_width = 1;
   scene.viewport_height = 1;
   scene.viewport_distance = 1;

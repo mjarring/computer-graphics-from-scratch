@@ -1,9 +1,9 @@
 #include <SDL3/SDL.h>
 
-#include <algorithm>
 #include <cstdint>
 #include <vector>
 
+#include "camera.h"
 #include "canvas.h"
 #include "color.h"
 #include "object.h"
@@ -301,7 +301,10 @@ static void render_instance(Scene* scene, Canvas* canvas,
 
 //! @brief Render a scene
 //! @param scene The scene to render
-static void render_scene(Scene* scene, Canvas* canvas) {
+//! @param canvas The canvas to draw to
+//! @param camera The camera used to view the scene
+static void render_scene(Scene* scene, Canvas* canvas,
+                         [[maybe_unused]] Camera* camera) {
   for (const ObjectInstance& i : scene->instances_) {
     render_instance(scene, canvas, i);
   }
@@ -348,6 +351,11 @@ int main(void) {
   scene.viewport_height_ = 1;
   scene.viewport_width_ = 1;
 
+  // Create the camera
+  Camera camera = {};
+  camera.position_ = Vec3(0, 0, 0);
+  camera.orientation_ = Mat3x3::identity();
+
   // A cube model
   ObjectModel cube{};
   cube.vertices_.push_back(Vec3(1, 1, 1));
@@ -378,7 +386,7 @@ int main(void) {
   transform.translation_ = Vec3(1.25, 2, 7.5);
   scene.instances_.push_back(ObjectInstance(&cube, transform));
 
-  render_scene(&scene, &canvas);
+  render_scene(&scene, &canvas, &camera);
 
   if (!SDL_BlitSurface(canvas_surface, nullptr, window_surface, nullptr)) {
     SDL_Log("SDL_BlitSurface failed: %s", SDL_GetError());

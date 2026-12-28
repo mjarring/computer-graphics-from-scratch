@@ -3,18 +3,18 @@
 #include "vector.h"
 
 //! A matrix of 3 Vec3
-struct Mat3 {
+struct Mat3x3 {
   Vec3 i_;
   Vec3 j_;
   Vec3 k_;
 
-  Mat3() {
+  Mat3x3() {
     this->i_ = Vec3();
     this->j_ = Vec3();
     this->k_ = Vec3();
   }
 
-  Mat3(Vec3 i, Vec3 j, Vec3 k) {
+  Mat3x3(Vec3 i, Vec3 j, Vec3 k) {
     this->i_ = i;
     this->j_ = j;
     this->k_ = k;
@@ -31,7 +31,7 @@ struct Mat3 {
     return result;
   }
 
-  static Mat3 identity() {
-    return Mat3(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1));
+  static Mat3x3 identity() {
+    return Mat3x3(Vec3(1, 0, 0), Vec3(0, 1, 0), Vec3(0, 0, 1));
   }
 };
