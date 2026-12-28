@@ -231,7 +231,7 @@ static void paint_canvas(Scene* scene, Canvas* canvas) {
   int32_t height = static_cast<int32_t>(canvas->height_);
   for (int32_t x = (-1 * width) / 2; x < (width / 2); ++x) {
     for (int32_t y = (-1 * height) / 2; y < (height / 2); ++y) {
-      Vec3 ray = scene->camera.rotation_.multiply(
+      Vec3 ray = scene->camera.orientation_.multiply(
           canvas_to_viewport(x, y, scene, canvas));
       double t_min = 1.0;
       double t_max = std::numeric_limits<double>::infinity();

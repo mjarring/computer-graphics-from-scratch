@@ -7,15 +7,16 @@
 struct Camera {
   //! Position of the camera in the scene
   Vec3 position_;
-  Mat3 rotation_;
+  //! Orientation of the camera in the scene
+  Mat3 orientation_;
 
   Camera() {
     this->position_ = Vec3();
-    this->rotation_ = Mat3();
+    this->orientation_ = Mat3();
   }
 
-  Camera(Vec3 position, Mat3 rotation) {
+  Camera(Vec3 position, Mat3 orientation) {
     this->position_ = position;
-    this->rotation_ = rotation;
+    this->orientation_ = orientation;
   }
 };
