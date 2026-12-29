@@ -267,15 +267,22 @@ static Vec2 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
                             canvas, scene);
 }
 
+namespace {
+struct ProjectedVec2 {
+  bool projected_ = false;
+  Vec2 vector_ = {};
+};
+}  // namespace
+
 //! @brief Render a triangle
 //! @param triangle The triangle to render as vertices in world space
 //! @param projected A list of vertices of the triangle projected to the
 //! viewport
 static void render_triangle(Canvas* canvas, Triangle triangle,
-                            const std::vector<Vec2>& projected) {
-  draw_wireframe_triangle(canvas, projected[triangle.a_],
-                          projected[triangle.b_], projected[triangle.c_],
-                          triangle.color_);
+                            const std::vector<ProjectedVec2>& projected) {
+  draw_wireframe_triangle(canvas, projected[triangle.a_].vector_,
+                          projected[triangle.b_].vector_,
+                          projected[triangle.c_].vector_, triangle.color_);
 }
 
 //! @brief Render a model in the scene using transformation matrix
@@ -284,11 +291,21 @@ static void render_triangle(Canvas* canvas, Triangle triangle,
 //! @param model The model to draw
 static void render_model(Scene* scene, Canvas* canvas,
                          const ObjectModel& model) {
-  std::vector<Vec2> projected;
-  for (const Vec3& v : model.vertices_) {
-    projected.push_back(project_vertex(v, canvas, scene));
-  }
+  std::vector<ProjectedVec2> projected;
+  projected.resize(model.vertices_.size());
   for (const Triangle& t : model.triangles_) {
+    if (!projected[t.a_].projected_) {
+      projected[t.a_] = {true,
+                         project_vertex(model.vertices_[t.a_], canvas, scene)};
+    }
+    if (!projected[t.b_].projected_) {
+      projected[t.b_] = {true,
+                         project_vertex(model.vertices_[t.b_], canvas, scene)};
+    }
+    if (!projected[t.c_].projected_) {
+      projected[t.c_] = {true,
+                         project_vertex(model.vertices_[t.c_], canvas, scene)};
+    }
     render_triangle(canvas, t, projected);
   }
 }
