@@ -272,7 +272,7 @@ static Vec2 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
 //! @param projected A list of vertices of the triangle projected to the
 //! viewport
 static void render_triangle(Canvas* canvas, Triangle triangle,
-                            std::vector<Vec2> projected) {
+                            const std::vector<Vec2>& projected) {
   draw_wireframe_triangle(canvas, projected[triangle.a_],
                           projected[triangle.b_], projected[triangle.c_],
                           triangle.color_);
