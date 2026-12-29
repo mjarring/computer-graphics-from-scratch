@@ -6,9 +6,9 @@
 #include "camera.h"
 #include "canvas.h"
 #include "color.h"
+#include "matrix.h"
 #include "object.h"
 #include "scene.h"
-#include "src/matrix.h"
 #include "vector.h"
 
 constexpr int SCREEN_WIDTH = 600;
@@ -258,10 +258,10 @@ static Vec2 viewport_to_canvas(double x, double y, Canvas* canvas,
               y * canvas->height_ / scene->viewport_height_);
 }
 
-//! Project a Vec4 homogeneous vertex to a Vec2 point on the canvas
+//! Project a vertex to a Vec2 point on the canvas
 //! @param vertex The vertex to project
 //! @return Vec2 containing the canvas coordinate
-static Vec2 project_vertex(Vec4 vertex, Canvas* canvas, Scene* scene) {
+static Vec2 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
   return viewport_to_canvas(vertex.x_ * scene->viewport_distance_ / vertex.z_,
                             vertex.y_ * scene->viewport_distance_ / vertex.z_,
                             canvas, scene);
@@ -282,18 +282,143 @@ static void render_triangle(Canvas* canvas, Triangle triangle,
 //! @param scene The scene containing the model
 //! @param canvas The canvas to draw onto
 //! @param model The model to draw
-//! @param transform The transformation matrix to apply to the model
-static void render_model(Scene* scene, Canvas* canvas, const ObjectModel& model,
-                         const Mat4x4& transform) {
+static void render_model(Scene* scene, Canvas* canvas,
+                         const ObjectModel& model) {
   std::vector<Vec2> projected;
   for (const Vec3& v : model.vertices_) {
-    const Vec4 v_h = {v.x_, v.y_, v.z_, 1};
-    const Vec4 v_prime = transform.multiply(v_h);
-    projected.push_back(project_vertex(v_prime, canvas, scene));
+    projected.push_back(project_vertex(v, canvas, scene));
   }
   for (const Triangle& t : model.triangles_) {
     render_triangle(canvas, t, projected);
   }
+}
+
+// @brief Computes the intersection of segment v0v1 with a plane
+static Vec3 intersection(const Vec3& v0, const Vec3& v1,
+                         const ClippingPlane& plane) {
+  const double t =
+      (-plane.d_ - Vec3::dot(plane.normal_, v0)) /
+      (Vec3::dot(plane.normal_, v1) - Vec3::dot(plane.normal_, v0));
+  return {v0.x_ + t * (v1.x_ - v0.x_), v0.y_ + t * (v1.y_ - v0.y_),
+          v0.z_ + t * (v1.z_ - v0.z_)};
+}
+
+// @brief Clips a triangle against a plane. Adds output to triangles and
+// vertices
+static void clip_triangle(Triangle triangle, ClippingPlane plane,
+                          std::vector<Triangle>& triangles,
+                          std::vector<Vec3>& vertices) {
+  const Vec3 v0 = vertices[triangle.a_];
+  const Vec3 v1 = vertices[triangle.b_];
+  const Vec3 v2 = vertices[triangle.c_];
+
+  const bool in0 = Vec3::dot(plane.normal_, v0) + plane.d_ > 0;
+  const bool in1 = Vec3::dot(plane.normal_, v1) + plane.d_ > 0;
+  const bool in2 = Vec3::dot(plane.normal_, v2) + plane.d_ > 0;
+
+  const uint8_t in_count = in0 + in1 + in2;
+  if (in_count == 0) {
+    // Nothing to do - the triangle is fully clipped out
+  } else if (in_count == 3) {
+    // The triangle is fully in fromt of the plane
+    triangles.push_back(triangle);
+  } else if (in_count == 1) {
+    // One vertex in front - output is one clipped triangle AB'C'.
+    // A is the vertex in front; B and C are behind.
+    size_t iA = 0;
+    size_t iB = 0;
+    size_t iC = 0;
+    if (in0) {
+      iA = triangle.a_;
+      iB = triangle.b_;
+      iC = triangle.c_;
+    } else if (in1) {
+      iA = triangle.b_;
+      iB = triangle.c_;
+      iC = triangle.a_;
+    } else {
+      iA = triangle.c_;
+      iB = triangle.a_;
+      iC = triangle.b_;
+    }
+    Vec3 vA = vertices[iA];
+    Vec3 vB = vertices[iB];
+    Vec3 vC = vertices[iC];
+    size_t iBp = vertices.size();
+    vertices.push_back(intersection(vA, vB, plane));
+    size_t iCp = vertices.size();
+    vertices.push_back(intersection(vA, vC, plane));
+    triangles.push_back({iA, iBp, iCp, triangle.color_});
+  } else if (in_count == 2) {
+    // Two vertices in front - output is two clipped triangles ABA' and A'BB'.
+    // C is the vertex behind; A and B are in front.
+    size_t iA = 0;
+    size_t iB = 0;
+    size_t iC = 0;
+    if (!in0) {
+      iA = triangle.b_;
+      iB = triangle.c_;
+      iC = triangle.a_;
+    } else if (!in1) {
+      iA = triangle.c_;
+      iB = triangle.a_;
+      iC = triangle.b_;
+    } else {
+      iA = triangle.a_;
+      iB = triangle.b_;
+      iC = triangle.c_;
+    }
+    Vec3 vA = vertices[iA];
+    Vec3 vB = vertices[iB];
+    Vec3 vC = vertices[iC];
+    size_t iAp = vertices.size();
+    vertices.push_back(intersection(vA, vC, plane));
+    size_t iBp = vertices.size();
+    vertices.push_back(intersection(vB, vC, plane));
+    triangles.push_back({iA, iB, iAp, triangle.color_});
+    triangles.push_back({iAp, iB, iBp, triangle.color_});
+  }
+}
+
+static ObjectModel transform_and_clip(
+    const std::vector<ClippingPlane>& clipping_planes, const ObjectModel& model,
+    double scale, const Mat4x4& transform) {
+  // Transform the bounding sphere, and attempt early discard
+  Vec4 center_h = transform.multiply({model.bounding_sphere_center_.x_,
+                                      model.bounding_sphere_center_.y_,
+                                      model.bounding_sphere_center_.z_, 1});
+  Vec3 center = {center_h.x_, center_h.y_, center_h.z_};
+  double radius_scaled = model.bounding_sphere_radius_ * scale;
+  for (const ClippingPlane& plane : clipping_planes) {
+    const double distance = Vec3::dot(plane.normal_, center) + plane.d_;
+    if (distance < -radius_scaled) {
+      ObjectModel result = {};
+      result.clipped_ = true;
+      return result;
+    }
+  }
+
+  // Apply modelview transform
+  std::vector<Vec3> vertices;
+  for (const Vec3& v : model.vertices_) {
+    const Vec4 v_h = {v.x_, v.y_, v.z_, 1};
+    const Vec4 v_transformed_h = transform.multiply(v_h);
+    vertices.push_back(
+        {v_transformed_h.x_, v_transformed_h.y_, v_transformed_h.z_});
+  }
+
+  // Clip the entire model against each successive plane
+  std::vector<Triangle> triangles = model.triangles_;
+  for (const ClippingPlane& plane : clipping_planes) {
+    std::vector<Triangle> new_triangles;
+    for (const Triangle& triangle : triangles) {
+      clip_triangle(triangle, plane, new_triangles, vertices);
+    }
+    triangles = new_triangles;
+  }
+
+  return {false, vertices, triangles, model.bounding_sphere_center_,
+          model.bounding_sphere_radius_};
 }
 
 //! @brief Render a scene
@@ -306,7 +431,11 @@ static void render_scene(Scene* scene, Canvas* canvas, Camera* camera) {
       Mat4x4::create_translation_matrix(camera->position_ * -1));
   for (const ObjectInstance& i : scene->instances_) {
     Mat4x4 m = Mat4x4::multiply(m_camera, i.transform());
-    render_model(scene, canvas, *i.model_, m);
+    ObjectModel clipped =
+        transform_and_clip(camera->clipping_planes_, *i.model_, i.scale_, m);
+    if (!clipped.clipped_) {
+      render_model(scene, canvas, clipped);
+    }
   }
 }
 
@@ -352,8 +481,16 @@ int main(void) {
   scene.viewport_width_ = 1;
 
   Camera camera = {};
-  camera.position_ = {5, 0, 0};
+  camera.position_ = {0, 0, 0};
   camera.orientation_ = Mat4x4::create_rotation_OY(30);
+  std::vector<ClippingPlane> planes;
+  double s2 = 1.0 / std::sqrt(2);
+  planes.push_back({{0, 0, 1}, -1});    // Near
+  planes.push_back({{s2, 0, s2}, 0});   // Left
+  planes.push_back({{-s2, 0, s2}, 0});  // Right
+  planes.push_back({{0, -s2, s2}, 0});  // Top
+  planes.push_back({{0, s2, s2}, 0});   // Bottom
+  camera.clipping_planes_ = planes;
 
   // A cube model
   ObjectModel cube{};
@@ -377,6 +514,8 @@ int main(void) {
   cube.triangles_.push_back(Triangle(4, 1, 0, Color::Magenta()));
   cube.triangles_.push_back(Triangle(2, 6, 7, Color::Cyan()));
   cube.triangles_.push_back(Triangle(2, 7, 3, Color::Cyan()));
+  cube.bounding_sphere_center_ = {0, 0, 0};
+  cube.bounding_sphere_radius_ = std::sqrt(3);
 
   // Create instances of objects
   ObjectInstance instance = ObjectInstance(&cube);

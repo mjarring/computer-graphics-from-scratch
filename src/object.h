@@ -27,10 +27,16 @@ struct Triangle {
 
 //! @brief Model describing an object in a scene
 struct ObjectModel {
+  //! @brief Was this model clipped?
+  bool clipped_;
   //! @brief The vertices of this model
   std::vector<Vec3> vertices_;
   //! @brief The triangles on the surface of this model
   std::vector<Triangle> triangles_;
+  //! @brief The center of the bounding sphere of this model
+  Vec3 bounding_sphere_center_;
+  //! @brief The radius of the bounding sphere of this model
+  double bounding_sphere_radius_;
 };
 
 //! @brief Instance of an object in a scene
