@@ -109,6 +109,12 @@ struct Vec3 {
   static double dot(const Vec3& a, const Vec3& b) {
     return a.x_ * b.x_ + a.y_ * b.y_ + a.z_ * b.z_;
   }
+
+  static void swap(Vec3* one, Vec3* two) {
+    Vec3 temp = *one;
+    *one = *two;
+    *two = temp;
+  }
 };
 
 //! @brief A vector with 4 components

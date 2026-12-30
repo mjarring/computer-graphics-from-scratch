@@ -38,6 +38,7 @@ static std::vector<double> interpolate(int32_t independent_zero,
   return values;
 }
 
+/*
 //! @brief Draw a line between point_zero and point_one
 static void draw_line(Canvas* canvas, Vec2 point_zero, Vec2 point_one,
                       Color line_color) {
@@ -83,67 +84,96 @@ static void draw_wireframe_triangle(Canvas* canvas, Vec2 point_zero,
   draw_line(canvas, point_one, point_two, line_color);
   draw_line(canvas, point_two, point_zero, line_color);
 }
+*/
 
-/*
 //! @brief Draw a filled triangle
-static void draw_filled_triangle(Canvas* canvas, Vec2 point_zero,
-                                 Vec2 point_one, Vec2 point_two,
+static void draw_filled_triangle(Canvas* canvas, Vec3 point_zero,
+                                 Vec3 point_one, Vec3 point_two,
                                  Color fill_color) {
   // for each horizontal line y between the triangle's top and bottom
 
   // sort points by y values
   if (point_one.y_ < point_zero.y_) {
-    Vec2::swap(&point_one, &point_zero);
+    Vec3::swap(&point_one, &point_zero);
   }
   if (point_two.y_ < point_zero.y_) {
-    Vec2::swap(&point_two, &point_zero);
+    Vec3::swap(&point_two, &point_zero);
   }
   if (point_two.y_ < point_one.y_) {
-    Vec2::swap(&point_two, &point_one);
+    Vec3::swap(&point_two, &point_one);
   }
 
   //  compute x_left and x_right for this y
+  //  along with other left to right interpolated values
   std::vector<double> x01 =
       interpolate(static_cast<int32_t>(point_zero.y_), point_zero.x_,
                   static_cast<int32_t>(point_one.y_), point_one.x_);
+  std::vector<double> z01 =
+      interpolate(static_cast<int32_t>(point_zero.y_), 1.0 / point_zero.z_,
+                  static_cast<int32_t>(point_one.y_), 1.0 / point_one.z_);
+
   std::vector<double> x12 =
       interpolate(static_cast<int32_t>(point_one.y_), point_one.x_,
                   static_cast<int32_t>(point_two.y_), point_two.x_);
+  std::vector<double> z12 =
+      interpolate(static_cast<int32_t>(point_one.y_), 1.0 / point_one.z_,
+                  static_cast<int32_t>(point_two.y_), 1.0 / point_two.z_);
+
   std::vector<double> x02 =
       interpolate(static_cast<int32_t>(point_zero.y_), point_zero.x_,
                   static_cast<int32_t>(point_two.y_), point_two.x_);
-  // Remove repeated value between x01 and x12
+  std::vector<double> z02 =
+      interpolate(static_cast<int32_t>(point_zero.y_), 1.0 / point_zero.z_,
+                  static_cast<int32_t>(point_two.y_), 1.0 / point_two.z_);
+
+  // Remove repeated values between 01 and 12
   x01.pop_back();
-  // Concatenate x01 and x02 in x012
+  z01.pop_back();
+
+  // Concatenate 01 and 02 in 012
   std::vector<double> x012;
   x012.reserve(x01.size() + x12.size());
   x012.insert(x012.end(), x01.begin(), x01.end());
   x012.insert(x012.end(), x12.begin(), x12.end());
-  // determine which is x_left and which is x_right
-  const std::vector<double>* x_left = nullptr;
-  const std::vector<double>* x_right = nullptr;
+
+  std::vector<double> z012;
+  z012.reserve(z01.size() + z12.size());
+  z012.insert(z012.end(), z01.begin(), z01.end());
+  z012.insert(z012.end(), z12.begin(), z12.end());
+
+  // determine which is left and which is right
   size_t middle = x012.size() / 2;
-  if (x02[middle] < x012[middle]) {
-    x_left = &x02;
-    x_right = &x012;
-  } else {
-    x_left = &x012;
-    x_right = &x02;
-  }
+  const bool compare_middle = x02[middle] < x012[middle];
+  const std::vector<double>& x_left = compare_middle ? x02 : x012;
+  const std::vector<double>& x_right = compare_middle ? x012 : x02;
+  const std::vector<double>& z_left = compare_middle ? z02 : z012;
+  const std::vector<double>& z_right = compare_middle ? z012 : z02;
 
   // draw each horizontal segment
   for (int32_t y = static_cast<int32_t>(point_zero.y_); y <= point_two.y_;
        ++y) {
-    for (int32_t x = static_cast<int32_t>((*x_left)[static_cast<size_t>(
-             y - static_cast<int32_t>(point_zero.y_))]);
-         x <= (*x_right)[static_cast<size_t>(
-                  y - static_cast<int32_t>(point_zero.y_))];
-         ++x) {
-      canvas->put_pixel(x, y, fill_color);
+    int32_t x_l = static_cast<int32_t>(
+        x_left[static_cast<size_t>(y - static_cast<int32_t>(point_zero.y_))]);
+    int32_t x_r = static_cast<int32_t>(
+        x_right[static_cast<size_t>(y - static_cast<int32_t>(point_zero.y_))]);
+
+    std::vector<double> z_segment =
+        interpolate(x_l, z_left[static_cast<size_t>(y - point_zero.y_)], x_r,
+                    z_right[static_cast<size_t>(y - point_zero.y_)]);
+    for (int32_t x = x_l; x <= x_r; ++x) {
+      double z = z_segment[static_cast<size_t>(x - x_l)];
+
+      double& depth_of_pixel =
+          canvas->depth_buffer_[canvas->get_depth_buffer_index(x, y)];
+      if (z > depth_of_pixel) {
+        canvas->put_pixel(x, y, fill_color);
+        depth_of_pixel = z;
+      }
     }
   }
 }
 
+/*
 struct ShadedPoint {
   Vec2 position_;
   double intensity_;
@@ -251,26 +281,26 @@ static void draw_shaded_triangle(Canvas* canvas, ShadedPoint point_zero,
 //! Convert viewport coordinates to canvas coordinates
 //! @param x The x coordinate of the viewport in scene space
 //! @param y The y coordinate of the viewport in scene space
-//! @return Vec2 containing the canvas coordinate
-static Vec2 viewport_to_canvas(double x, double y, Canvas* canvas,
-                               Scene* scene) {
-  return Vec2(x * canvas->width_ / scene->viewport_width_,
-              y * canvas->height_ / scene->viewport_height_);
+//! @return Vec3 containing the canvas coordinate
+static Vec3 viewport_to_canvas(Canvas* canvas, Scene* scene, double x, double y,
+                               double z) {
+  return {x * canvas->width_ / scene->viewport_width_,
+          y * canvas->height_ / scene->viewport_height_, z};
 }
 
-//! Project a vertex to a Vec2 point on the canvas
+//! Project a vertex to a Vec3 point on the canvas
 //! @param vertex The vertex to project
-//! @return Vec2 containing the canvas coordinate
-static Vec2 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
-  return viewport_to_canvas(vertex.x_ * scene->viewport_distance_ / vertex.z_,
-                            vertex.y_ * scene->viewport_distance_ / vertex.z_,
-                            canvas, scene);
+//! @return Vec3 containing the canvas coordinate
+static Vec3 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
+  return viewport_to_canvas(
+      canvas, scene, vertex.x_ * scene->viewport_distance_ / vertex.z_,
+      vertex.y_ * scene->viewport_distance_ / vertex.z_, vertex.z_);
 }
 
 namespace {
-struct ProjectedVec2 {
+struct ProjectedVec3 {
   bool projected_ = false;
-  Vec2 vector_ = {};
+  Vec3 vector_ = {};
 };
 }  // namespace
 
@@ -279,10 +309,10 @@ struct ProjectedVec2 {
 //! @param projected A list of vertices of the triangle projected to the
 //! viewport
 static void render_triangle(Canvas* canvas, Triangle triangle,
-                            const std::vector<ProjectedVec2>& projected) {
-  draw_wireframe_triangle(canvas, projected[triangle.a_].vector_,
-                          projected[triangle.b_].vector_,
-                          projected[triangle.c_].vector_, triangle.color_);
+                            const std::vector<ProjectedVec3>& projected) {
+  draw_filled_triangle(canvas, projected[triangle.a_].vector_,
+                       projected[triangle.b_].vector_,
+                       projected[triangle.c_].vector_, triangle.color_);
 }
 
 //! @brief Render a model in the scene using transformation matrix
@@ -291,7 +321,7 @@ static void render_triangle(Canvas* canvas, Triangle triangle,
 //! @param model The model to draw
 static void render_model(Scene* scene, Canvas* canvas,
                          const ObjectModel& model) {
-  std::vector<ProjectedVec2> projected;
+  std::vector<ProjectedVec3> projected;
   projected.resize(model.vertices_.size());
   for (const Triangle& t : model.triangles_) {
     if (!projected[t.a_].projected_) {
@@ -498,8 +528,8 @@ int main(void) {
   scene.viewport_width_ = 1;
 
   Camera camera = {};
-  camera.position_ = {0, 0, 0};
-  camera.orientation_ = Mat4x4::create_rotation_OY(30);
+  camera.position_ = {-3, 1, 2};
+  camera.orientation_ = Mat4x4::create_rotation_OY(-30);
   std::vector<ClippingPlane> planes;
   double s2 = 1.0 / std::sqrt(2);
   planes.push_back({{0, 0, 1}, -1});    // Near
@@ -537,12 +567,12 @@ int main(void) {
   // Create instances of objects
   ObjectInstance instance = ObjectInstance(&cube);
   instance.position_ = Vec3(-1.5, 0, 7);
-  instance.orientation_ = Mat4x4::create_rotation_OY(45);
-  instance.scale_ = 1.0;
-  scene.instances_.push_back(instance);
-  instance.position_ = Vec3(1.25, 2, 7.5);
   instance.orientation_ = Mat4x4::identity();
-  instance.scale_ = 0.5;
+  instance.scale_ = 0.75;
+  scene.instances_.push_back(instance);
+  instance.position_ = Vec3(1.25, 2.5, 7.5);
+  instance.orientation_ = Mat4x4::create_rotation_OY(195);
+  instance.scale_ = 1.0;
   scene.instances_.push_back(instance);
 
   render_scene(&scene, &canvas, &camera);
