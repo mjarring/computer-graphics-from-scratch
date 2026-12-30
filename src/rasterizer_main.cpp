@@ -324,6 +324,17 @@ static void render_model(Scene* scene, Canvas* canvas,
   std::vector<ProjectedVec3> projected;
   projected.resize(model.vertices_.size());
   for (const Triangle& t : model.triangles_) {
+    // Cull back face triangles by skipping them
+    Vec3 v1 = model.vertices_[t.b_] - model.vertices_[t.a_];
+    Vec3 v2 = model.vertices_[t.c_] - model.vertices_[t.a_];
+    const Vec3 origin = {0, 0, 0};
+    Vec3 camera_to_v1 = origin - model.vertices_[t.a_];
+    Vec3 normal = Vec3::cross(v1, v2);
+    if (Vec3::dot(normal, camera_to_v1) <= 0) {
+      // Back facing, skip it
+      continue;
+    }
+
     if (!projected[t.a_].projected_) {
       projected[t.a_] = {true,
                          project_vertex(model.vertices_[t.a_], canvas, scene)};
@@ -551,16 +562,16 @@ int main(void) {
   cube.vertices_.push_back(Vec3(1, -1, -1));
   cube.triangles_.push_back(Triangle(0, 1, 2, Color::Red()));
   cube.triangles_.push_back(Triangle(0, 2, 3, Color::Red()));
-  cube.triangles_.push_back(Triangle(4, 0, 3, Color::Green()));
-  cube.triangles_.push_back(Triangle(4, 3, 7, Color::Green()));
-  cube.triangles_.push_back(Triangle(5, 4, 7, Color::Blue()));
-  cube.triangles_.push_back(Triangle(5, 7, 6, Color::Blue()));
   cube.triangles_.push_back(Triangle(1, 5, 6, Color::Yellow()));
   cube.triangles_.push_back(Triangle(1, 6, 2, Color::Yellow()));
-  cube.triangles_.push_back(Triangle(4, 5, 1, Color::Magenta()));
-  cube.triangles_.push_back(Triangle(4, 1, 0, Color::Magenta()));
   cube.triangles_.push_back(Triangle(2, 6, 7, Color::Cyan()));
   cube.triangles_.push_back(Triangle(2, 7, 3, Color::Cyan()));
+  cube.triangles_.push_back(Triangle(4, 0, 3, Color::Green()));
+  cube.triangles_.push_back(Triangle(4, 1, 0, Color::Magenta()));
+  cube.triangles_.push_back(Triangle(4, 3, 7, Color::Green()));
+  cube.triangles_.push_back(Triangle(4, 5, 1, Color::Magenta()));
+  cube.triangles_.push_back(Triangle(5, 4, 7, Color::Blue()));
+  cube.triangles_.push_back(Triangle(5, 7, 6, Color::Blue()));
   cube.bounding_sphere_center_ = {0, 0, 0};
   cube.bounding_sphere_radius_ = std::sqrt(3);
 

@@ -110,6 +110,11 @@ struct Vec3 {
     return a.x_ * b.x_ + a.y_ * b.y_ + a.z_ * b.z_;
   }
 
+  static Vec3 cross(const Vec3& a, const Vec3& b) {
+    return {a.y_ * b.z_ - a.z_ * b.y_, a.z_ * b.x_ - a.x_ * b.z_,
+            a.x_ * b.y_ - a.y_ * b.x_};
+  }
+
   static void swap(Vec3* one, Vec3* two) {
     Vec3 temp = *one;
     *one = *two;
