@@ -1,5 +1,6 @@
 #pragma once
 
+#include "light.h"
 #include "object.h"
 
 //! @brief A scene to render
@@ -12,4 +13,6 @@ struct Scene {
   double viewport_distance_;
   //! @brief Instances of objects in the scene
   std::vector<ObjectInstance> instances_;
+  //! @brief Lights in the scene
+  std::vector<Light> lights_;
 };

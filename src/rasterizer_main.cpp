@@ -278,77 +278,19 @@ static void draw_shaded_triangle(Canvas* canvas, ShadedPoint point_zero,
 }
 */
 
-//! Convert viewport coordinates to canvas coordinates
-//! @param x The x coordinate of the viewport in scene space
-//! @param y The y coordinate of the viewport in scene space
-//! @return Vec3 containing the canvas coordinate
-static Vec3 viewport_to_canvas(Canvas* canvas, Scene* scene, double x, double y,
-                               double z) {
-  return {x * canvas->width_ / scene->viewport_width_,
-          y * canvas->height_ / scene->viewport_height_, z};
-}
-
-//! Project a vertex to a Vec3 point on the canvas
+//! @brief Project a vertex in world space a point on the canvas
 //! @param vertex The vertex to project
-//! @return Vec3 containing the canvas coordinate
-static Vec3 project_vertex(Vec3 vertex, Canvas* canvas, Scene* scene) {
-  return viewport_to_canvas(
-      canvas, scene, vertex.x_ * scene->viewport_distance_ / vertex.z_,
-      vertex.y_ * scene->viewport_distance_ / vertex.z_, vertex.z_);
-}
-
-namespace {
-struct ProjectedVec3 {
-  bool projected_ = false;
-  Vec3 vector_ = {};
-};
-}  // namespace
-
-//! @brief Render a triangle
-//! @param triangle The triangle to render as vertices in world space
-//! @param projected A list of vertices of the triangle projected to the
-//! viewport
-static void render_triangle(Canvas* canvas, Triangle triangle,
-                            const std::vector<ProjectedVec3>& projected) {
-  draw_filled_triangle(canvas, projected[triangle.a_].vector_,
-                       projected[triangle.b_].vector_,
-                       projected[triangle.c_].vector_, triangle.color_);
-}
-
-//! @brief Render a model in the scene using transformation matrix
-//! @param scene The scene containing the model
-//! @param canvas The canvas to draw onto
-//! @param model The model to draw
-static void render_model(Scene* scene, Canvas* canvas,
-                         const ObjectModel& model) {
-  std::vector<ProjectedVec3> projected;
-  projected.resize(model.vertices_.size());
-  for (const Triangle& t : model.triangles_) {
-    // Cull back face triangles by skipping them
-    Vec3 v1 = model.vertices_[t.b_] - model.vertices_[t.a_];
-    Vec3 v2 = model.vertices_[t.c_] - model.vertices_[t.a_];
-    const Vec3 origin = {0, 0, 0};
-    Vec3 camera_to_v1 = origin - model.vertices_[t.a_];
-    Vec3 normal = Vec3::cross(v1, v2);
-    if (Vec3::dot(normal, camera_to_v1) <= 0) {
-      // Back facing, skip it
-      continue;
-    }
-
-    if (!projected[t.a_].projected_) {
-      projected[t.a_] = {true,
-                         project_vertex(model.vertices_[t.a_], canvas, scene)};
-    }
-    if (!projected[t.b_].projected_) {
-      projected[t.b_] = {true,
-                         project_vertex(model.vertices_[t.b_], canvas, scene)};
-    }
-    if (!projected[t.c_].projected_) {
-      projected[t.c_] = {true,
-                         project_vertex(model.vertices_[t.c_], canvas, scene)};
-    }
-    render_triangle(canvas, t, projected);
-  }
+//! @return Vec3 containing the canvas coordinate, z value is the depth of the
+//! point used for depth buffering
+static Vec3 project_vertex(const Vec3& vertex, Canvas* canvas, Scene* scene) {
+  Vec3 point_on_viewport = {vertex.x_ * scene->viewport_distance_ / vertex.z_,
+                            vertex.y_ * scene->viewport_distance_ / vertex.z_,
+                            vertex.z_};
+  Vec3 point_on_canvas = {
+      point_on_viewport.x_ * canvas->width_ / scene->viewport_width_,
+      point_on_viewport.y_ * canvas->height_ / scene->viewport_height_,
+      point_on_viewport.z_};
+  return point_on_canvas;
 }
 
 // @brief Computes the intersection of segment v0v1 with a plane
@@ -492,7 +434,30 @@ static void render_scene(Scene* scene, Canvas* canvas, Camera* camera) {
     ObjectModel clipped =
         transform_and_clip(camera->clipping_planes_, *i.model_, i.scale_, m);
     if (!clipped.clipped_) {
-      render_model(scene, canvas, clipped);
+      // Render a model in the scene assuming the model has already
+      // been transformed into it's world space position / orientation / scale
+      for (const Triangle& t : clipped.triangles_) {
+        // Cull back face triangles by skipping them
+        Vec3 v1 = clipped.vertices_[t.b_] - clipped.vertices_[t.a_];
+        Vec3 v2 = clipped.vertices_[t.c_] - clipped.vertices_[t.a_];
+        const Vec3 origin = {0, 0, 0};
+        Vec3 camera_to_v1 = origin - clipped.vertices_[t.a_];
+        Vec3 normal = Vec3::cross(v1, v2);
+        if (Vec3::dot(normal, camera_to_v1) <= 0) {
+          // Back facing, skip it
+          continue;
+        }
+
+        const Vec3 projected_a =
+            project_vertex(clipped.vertices_[t.a_], canvas, scene);
+        const Vec3 projected_b =
+            project_vertex(clipped.vertices_[t.b_], canvas, scene);
+        const Vec3 projected_c =
+            project_vertex(clipped.vertices_[t.c_], canvas, scene);
+
+        draw_filled_triangle(canvas, projected_a, projected_b, projected_c,
+                             t.color_);
+      }
     }
   }
 }
@@ -537,6 +502,9 @@ int main(void) {
   scene.viewport_distance_ = 1;
   scene.viewport_height_ = 1;
   scene.viewport_width_ = 1;
+  scene.lights_.emplace_back(LightType::Ambient, 0.2);
+  scene.lights_.emplace_back(LightType::Point, 0.6, Vec3(2.0, 1.0, 0.0));
+  scene.lights_.emplace_back(LightType::Directional, 0.2, Vec3(1.0, 4.0, 4.0));
 
   Camera camera = {};
   camera.position_ = {-3, 1, 2};
@@ -552,14 +520,14 @@ int main(void) {
 
   // A cube model
   ObjectModel cube{};
-  cube.vertices_.push_back(Vec3(1, 1, 1));
-  cube.vertices_.push_back(Vec3(-1, 1, 1));
-  cube.vertices_.push_back(Vec3(-1, -1, 1));
-  cube.vertices_.push_back(Vec3(1, -1, 1));
-  cube.vertices_.push_back(Vec3(1, 1, -1));
-  cube.vertices_.push_back(Vec3(-1, 1, -1));
-  cube.vertices_.push_back(Vec3(-1, -1, -1));
-  cube.vertices_.push_back(Vec3(1, -1, -1));
+  cube.vertices_.push_back({1, 1, 1});
+  cube.vertices_.push_back({-1, 1, 1});
+  cube.vertices_.push_back({-1, -1, 1});
+  cube.vertices_.push_back({1, -1, 1});
+  cube.vertices_.push_back({1, 1, -1});
+  cube.vertices_.push_back({-1, 1, -1});
+  cube.vertices_.push_back({-1, -1, -1});
+  cube.vertices_.push_back({1, -1, -1});
   cube.triangles_.push_back(Triangle(0, 1, 2, Color::Red()));
   cube.triangles_.push_back(Triangle(0, 2, 3, Color::Red()));
   cube.triangles_.push_back(Triangle(1, 5, 6, Color::Yellow()));
